@@ -423,7 +423,7 @@ final class ControlPanel: NSObject {
         var input = status.input
         if let presentation, presentation.phase != .idle {
             input = .paused
-            if presentation.phase == .awaitingConfirmation { title = "画面待确认" }
+            if confirmation != nil { title = "画面待确认" }
             else if case .paused = presentation.phase { title = "恢复已暂停" }
             else { title = "正在恢复显示连接" }
             symbol = "exclamationmark.circle.fill"; color = .systemOrange
@@ -441,7 +441,10 @@ final class ControlPanel: NSObject {
         specificationLabel.stringValue = status.specification ?? "在 Air 上打开接收端，通过雷雳网桥连接。"
         switch input {
         case .enabled: inputLabel.stringValue = "输入已开启 · 使用 Air 的键盘和触控板"
-        case .paused: inputLabel.stringValue = "输入已暂停 · 画面确认后恢复"
+        case .paused:
+            if confirmation != nil { inputLabel.stringValue = "输入已暂停 · 画面确认后恢复" }
+            else if case .paused = presentation?.phase { inputLabel.stringValue = "输入已暂停 · 请选择如何继续" }
+            else { inputLabel.stringValue = "输入已暂停" }
         case .disabled: inputLabel.stringValue = "远程输入已关闭"
         case .permissionRequired: inputLabel.stringValue = "输入需要辅助功能权限"
         case .waiting: inputLabel.stringValue = "输入等待画面连接"

@@ -52,6 +52,11 @@ enum ControlPanelTests {
         let chroma = find("setting.2", in: root) as! NSButton
         let title = find("status.title", in: root) as! NSTextField
         let input = find("status.input", in: root) as! NSTextField
+        func checkHeader(_ heading: String, _ message: String) {
+            expect(title.stringValue == heading && input.stringValue == message, "unexpected header: \(title.stringValue), \(input.stringValue)")
+            expect(title.accessibilityValue() == heading && input.accessibilityValue() == message,
+                   "VoiceOver should read the current header and input status")
+        }
         expect(advanced.isHidden && chroma.isHiddenOrHasHiddenAncestor, "advanced diagnostics start collapsed")
         expect(disclose.accessibilityLabel() == "高级与诊断", "collapsed disclosure announces its action instead of the symbol direction")
         expect(title.stringValue == "Air 已连接", "explicit connection status provides concise header")
@@ -74,6 +79,9 @@ enum ControlPanelTests {
         control.update(status: .init(connection: .waiting, specification: nil, input: .permissionRequired),
                        displayRunning: false, loopbackRunning: false, stats: nil)
         expect(title.stringValue == "等待 Air 连接" && input.stringValue.contains("权限"), "waiting and missing permission remain distinct")
+        control.update(status: .init(connection: .stopping, specification: nil, input: .paused),
+                       displayRunning: false, loopbackRunning: false, stats: nil)
+        checkHeader("正在关闭扩展屏", "输入已暂停")
         control.update(status: .init(connection: .stopped, specification: nil, input: .disabled),
                        displayRunning: false, loopbackRunning: false, stats: nil)
         expect(title.stringValue == "连接服务未启动" && input.stringValue.contains("关闭"), "stopped service and disabled input are explicit")
@@ -114,7 +122,7 @@ enum ControlPanelTests {
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: nil), operation: 1)
         expect(begin.isHidden, "no duplicate start during stop")
         expect(!(find("display.toggle", in: root) as! NSButton).isEnabled, "recovery presentation disables ordinary display controls")
-        expect(input.stringValue.contains("暂停"), "recovery always overrides optimistic input presentation")
+        checkHeader("正在恢复显示连接", "输入已暂停")
         try render(root, name: "stopping-light")
         expect(method.isHidden && !method.isEnabled, "method cannot change during an active recovery")
         expect(confirm.superview!.isHidden, "no confirmation during stop")
@@ -132,7 +140,8 @@ enum ControlPanelTests {
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 42), operation: 1)
         let detail = find("recovery.detail", in: root) as! NSTextField
         expect(!detail.stringValue.contains("重新核对"), "initial delivery is not a reconnect")
-        expect(confirm.isEnabled && confirms.isEmpty, "ready for direct confirmation without automatic approval")
+        checkHeader("画面待确认", "输入已暂停 · 画面确认后恢复")
+        expect(confirm.isEnabled && !confirm.isHiddenOrHasHiddenAncestor && confirms.isEmpty, "ready for direct confirmation without automatic approval")
         for i in 0..<3 {
             expect(find("recovery.screen.\(i)", in: root) == nil, "no per-screen checkboxes")
         }
@@ -177,10 +186,21 @@ enum ControlPanelTests {
         expect(confirm.isEnabled && confirms.count == 1 && confirms.first?.frameID == 42, "replacement cannot reuse click")
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: nil), operation: 1)
         confirm.performClick(nil)
+        checkHeader("正在恢复显示连接", "输入已暂停")
         expect(!confirm.isEnabled && confirms.count == 1, "disconnected stream blocks confirmation")
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
         (find("recovery.cancel", in: root) as! NSButton).performClick(nil)
         expect(cancels == 1 && confirms.count == 1, "cancel reaches only the cancellation handler")
+
+        var cancelled = policy
+        cancelled.pause("用户取消；推流和输入仍暂停", now: 10.75)
+        control.updateRecovery(RecoveryPresentation(policy: cancelled, frameID: nil), operation: 2)
+        control.update(status: connected, displayRunning: true, loopbackRunning: false, stats: nil)
+        checkHeader("恢复已暂停", "输入已暂停 · 请选择如何继续")
+        expect(confirm.isHiddenOrHasHiddenAncestor && !confirm.isEnabled && !begin.isHidden && detail.stringValue.contains("用户取消"),
+               "cancel keeps retry choices without offering confirmation")
+        try render(root, name: "cancelled")
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 2)
 
         policy.pause("显示器配置改变，请确认没有连接其他显示器后重新开始", now: 10.75)
         let paused = RecoveryPresentation(policy: policy, frameID: nil)
@@ -189,6 +209,7 @@ enum ControlPanelTests {
         expect(detail.stringValue.contains("确认未生效") && detail.stringValue.contains("显示器配置改变")
                && !detail.stringValue.contains("Air 已重新连接") && !detail.stringValue.contains("再确认")
                && announcements.last!.contains("已暂停"), "late rejection preserves pause reason without unavailable action")
+        checkHeader("恢复已暂停", "输入已暂停 · 请选择如何继续")
         expect(!begin.isHidden && begin.isEnabled, "paused recovery offers a retry")
         expect(confirm.superview!.isHidden, "paused recovery cannot claim completion")
         try render(root, name: "paused")
@@ -246,6 +267,7 @@ enum ControlPanelTests {
         let beforeRapidSwitch = announcements.count
         policy.observeDelivery(49, now: 24)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 49), operation: 3)
+        checkHeader("正在恢复显示连接", "输入已暂停")
         expect(!confirm.isEnabled && detail.stringValue.contains("等待连接稳定"), "keep rejection while switching")
         policy.observeDelivery(50, now: 24.25)
         observe(&policy, complete, from: 24.25)
