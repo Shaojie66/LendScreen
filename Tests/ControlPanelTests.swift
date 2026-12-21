@@ -200,7 +200,7 @@ enum ControlPanelTests {
         expect(confirm.isHiddenOrHasHiddenAncestor && !confirm.isEnabled && !begin.isHidden && detail.stringValue.contains("用户取消"),
                "cancel keeps retry choices without offering confirmation")
         try render(root, name: "cancelled")
-        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 2)
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
 
         policy.pause("显示器配置改变，请确认没有连接其他显示器后重新开始", now: 10.75)
         let paused = RecoveryPresentation(policy: policy, frameID: nil)
