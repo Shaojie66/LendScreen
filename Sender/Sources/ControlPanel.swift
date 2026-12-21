@@ -63,7 +63,7 @@ final class ControlPanel: NSObject {
     private var displayedOperation: UInt64?
     private var previousStream: UInt64?
     private var recheckStream = false
-    private var rejectedConfirmation = false
+    private var rejectedStream: UInt64?
     var announce: (String) -> Void = { message in
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
                              userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue])
@@ -306,7 +306,7 @@ final class ControlPanel: NSObject {
             displayedOperation = operation
             previousStream = nil
             recheckStream = false
-            rejectedConfirmation = false
+            rejectedStream = nil
         }
         let lastFrame = presentation?.frameID
         presentation = value
@@ -323,12 +323,14 @@ final class ControlPanel: NSObject {
             (lastFrame != value.frameID || phaseChanged)
         if confirming, let stream = value.frameID {
             if reconnected { recheckStream = true }
+            // 等待期间解释拒绝原因，新流稳定后只保留重新核对提示。
+            if value.canConfirm && rejectedStream != stream { rejectedStream = nil }
             previousStream = stream
         } else if previousStream != nil && (confirming || value.phase == .waitingStream) {
             recheckStream = true
         }
         var details = [value.detail]
-        if rejectedConfirmation { details.append(rejectionMessage(for: value)) }
+        if rejectedStream != nil { details.append(rejectionMessage(for: value)) }
         if confirming && value.frameID != nil && recheckStream {
             let message = "Air 已重新连接或切换画面流，请重新核对当前画面。"
             details.append(message)
@@ -491,10 +493,10 @@ final class ControlPanel: NSObject {
     }
 
     @objc private func confirmTapped() {
-        if let confirmation, recoveryActions?.confirm(confirmation) == true { return }
+        guard let confirmation, recoveryActions?.confirm(confirmation) != true else { return }
         // 回调可能已切换到暂停或等待新流，保留最新阶段及其原因。
         guard let presentation, let displayedOperation else { return }
-        rejectedConfirmation = true
+        rejectedStream = confirmation.frameID
         announce(rejectionMessage(for: presentation))
         revealRecovery()
         updateRecovery(presentation, operation: displayedOperation, notice: lastNotice)

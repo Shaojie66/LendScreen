@@ -157,6 +157,12 @@ enum ControlPanelTests {
         expect(!confirm.isEnabled && detail.stringValue.contains("重新核对"), "wait for stable replacement")
         observe(&policy, complete, from: 9)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
+        var staleStreams: [UInt64] = []
+        func checkStableStream(_ id: UInt64) {
+            expect(confirm.isEnabled && detail.stringValue.contains("Air 已重新连接"), "stable stream still asks for a recheck")
+            if detail.stringValue.contains("确认未生效") { staleStreams.append(id) }
+        }
+        checkStableStream(43)
         rejectDuringClick = {}
         confirm.performClick(nil)
         expect(detail.stringValue.contains("确认未生效"), "rejected button click immediately explains failure")
@@ -215,10 +221,40 @@ enum ControlPanelTests {
                "one reconnect announcement across waiting and stable polls")
         expect(detail.stringValue.contains("Air 已重新连接") && detail.stringValue.contains("重新核对"),
                "reconnect after waiting also prompts for Mac and Air")
+        checkStableStream(45)
+        try render(root, name: "stable-reconnect")
         expect(confirm.isEnabled, "Mac and Air can be confirmed directly")
         confirm.performClick(nil)
         expect(confirms.count == 2 && confirms.last?.manualResume == true && confirms.last?.frameID == 45,
                "AirDisplay-only confirmation carries its own scope")
+        for id: UInt64 in 46...48 {
+            let now = 18 + Double(id - 46) * 2
+            policy.observeDelivery(id, now: now)
+            control.updateRecovery(RecoveryPresentation(policy: policy, frameID: id), operation: 3)
+            observe(&policy, complete, from: now)
+            let stable = RecoveryPresentation(policy: policy, frameID: id)
+            control.updateRecovery(stable, operation: 3)
+            control.updateRecovery(stable, operation: 3)
+            checkStableStream(id)
+        }
+        expect(announcements.count == beforeReconnect + 4 && announcements.suffix(4).allSatisfy { $0.contains("Air 已重新连接") },
+               "each new stream announces only one recheck")
+        try render(root, name: "stable-switch")
+        // 连续切换时中间流未稳定，最后一条流首次出现在面板上时已稳定。
+        rejectDuringClick = {}
+        confirm.performClick(nil)
+        let beforeRapidSwitch = announcements.count
+        policy.observeDelivery(49, now: 24)
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 49), operation: 3)
+        expect(!confirm.isEnabled && detail.stringValue.contains("等待连接稳定"), "keep rejection while switching")
+        policy.observeDelivery(50, now: 24.25)
+        observe(&policy, complete, from: 24.25)
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 50), operation: 3, notice: "请核对排列")
+        checkStableStream(50)
+        expect(detail.stringValue.contains("请核对排列") && announcements.count == beforeRapidSwitch + 2
+               && announcements.suffix(2).allSatisfy { $0.contains("Air 已重新连接") },
+               "rapid replacement keeps notice and announces only stream changes")
+        expect(staleStreams.isEmpty, "old rejection remains on stable streams \(staleStreams)")
         expect(!panel.isVisible, "layout checks never present the window")
         print("PASS: \(checks) offscreen control-panel checks; no Sender or display connection started")
     }
