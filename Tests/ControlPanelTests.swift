@@ -29,9 +29,9 @@ enum ControlPanelTests {
             .init(title: "使用 Air 的键盘和触控板", detail: "将输入发送到扩展桌面，首次使用需要辅助功能权限。", get: { true }, set: { _ in }),
             .init(title: "登录时启动", get: { false }, set: { _ in })
         ]
-        var starts = 0, confirms = 0
-        control.recoveryActions = .init(begin: { starts += 1 }, cancel: {}, resumeOnly: {},
-                                       confirm: { confirms += 1 }, failed: {}, showMarkers: {})
+        var starts = 0, cancels = 0, confirms = [RecoveryConfirmation]()
+        control.recoveryActions = .init(begin: { starts += 1 }, cancel: { cancels += 1 }, resumeOnly: {},
+                                       confirm: { confirms.append($0) }, failed: {}, showMarkers: {})
         let connected = ControlPanel.Status(connection: .streaming, specification: "雷雳网桥 · 1440 × 932 点 @2x · 60 Hz",
                                             input: .enabled, automaticRecovery: "监测中，iPad 重连后将自动恢复",
                                             diagnostic: "HEVC · 三块显示器在线")
@@ -122,24 +122,26 @@ enum ControlPanelTests {
         policy.frameDelivered(now: 7)
         observe(&policy, complete, from: 7)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 42), operation: 1)
-        expect(!confirm.isEnabled, "frame delivery alone cannot confirm")
+        expect(confirm.isEnabled && confirms.isEmpty, "ready for direct confirmation without automatic approval")
         for i in 0..<3 {
-            let box = find("recovery.screen.\(i)", in: root) as! NSButton
-            expect(box.isEnabled && !box.isHidden, "all three real screens require verification")
-            box.performClick(nil)
-            if i < 2 { expect(!confirm.isEnabled, "partial screen verification cannot confirm") }
+            expect(find("recovery.screen.\(i)", in: root) == nil, "no per-screen checkboxes")
         }
-        expect(confirm.isEnabled, "three checks enable confirmation")
-        expect(confirm.keyEquivalent == "\r" && begin.keyEquivalent.isEmpty, "only current confirmation owns Return shortcut")
+        expect(confirm.keyEquivalent.isEmpty && begin.keyEquivalent.isEmpty, "Return cannot accidentally unlock input")
         confirm.performClick(nil)
-        expect(confirms == 1, "explicit confirmation reaches controller")
+        expect(confirms.count == 1 && confirms.first?.frameID == 42 && confirms.first?.operation == 1,
+               "one click submits exactly the displayed stream and operation")
         try render(root, name: "confirm")
         panel.appearance = dark; NSApp.appearance = dark
         try render(root, name: "confirm-dark")
         panel.appearance = NSAppearance(named: .aqua); NSApp.appearance = NSAppearance(named: .aqua)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
-        expect(!confirm.isEnabled, "receiver replacement clears old verification")
-        expect(!control.confirmationMatches(operation: 1, frameID: 42), "stale stream cannot use previous checks")
+        expect(confirm.isEnabled && confirms.count == 1 && confirms.first?.frameID == 42, "replacement cannot reuse click")
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: nil), operation: 1)
+        confirm.performClick(nil)
+        expect(!confirm.isEnabled && confirms.count == 1, "disconnected stream blocks confirmation")
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
+        (find("recovery.cancel", in: root) as! NSButton).performClick(nil)
+        expect(cancels == 1 && confirms.count == 1, "cancel reaches only the cancellation handler")
 
         policy.pause("显示器配置改变，请确认没有连接其他显示器后重新开始", now: 10)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: nil), operation: 2)
@@ -155,13 +157,10 @@ enum ControlPanelTests {
         policy.frameDelivered(now: 12)
         observe(&policy, complete, from: 12)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 44), operation: 3)
-        let ipad = find("recovery.screen.1", in: root) as! NSButton
-        expect(ipad.isHidden, "AirDisplay-only restoration does not demand a nonexistent iPad check")
-        for index in [0, 2] {
-            let box = find("recovery.screen.\(index)", in: root) as! NSButton
-            box.performClick(nil)
-        }
-        expect(confirm.isEnabled && control.confirmationMatches(operation: 3, frameID: 44), "manual restoration verifies Mac and Air")
+        expect(confirm.isEnabled, "Mac and Air can be confirmed directly")
+        confirm.performClick(nil)
+        expect(confirms.count == 2 && confirms.last?.manualResume == true && confirms.last?.frameID == 44,
+               "AirDisplay-only confirmation carries its own scope")
         expect(!panel.isVisible, "layout checks never present the window")
         print("PASS: \(checks) offscreen control-panel checks; no Sender or display connection started")
     }

@@ -107,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             begin: { [weak self] in self?.beginRecovery() },
             cancel: { [weak self] in self?.cancelRecovery() },
             resumeOnly: { [weak self] in self?.resumeDisplayOnly() },
-            confirm: { [weak self] in self?.confirmRecovery() },
+            confirm: { [weak self] in self?.confirmRecovery($0) },
             failed: { [weak self] in self?.reportRecoveryFailure() },
             showMarkers: { [weak self] in self?.showTestWindows() }
         )
@@ -734,12 +734,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshPanel()
     }
 
-    @objc private func confirmRecovery() {
+    private func confirmRecovery(_ confirmation: RecoveryConfirmation) {
         tickRecovery()
-        guard recovery.phase == .awaitingConfirmation, recovery.canConfirm,
-              let frameID = server.deliveryID,
-              controlPanel.confirmationMatches(operation: recoveryToken, frameID: frameID),
-              server.confirmInput(operation: recoveryToken, frameID: frameID), recovery.confirm() else { return }
+        let current = RecoveryPresentation(policy: recovery, frameID: server.deliveryID, changingDisplay: changingDisplay)
+        guard confirmation == RecoveryConfirmation(presentation: current, operation: recoveryToken),
+              server.confirmInput(operation: recoveryToken, frameID: confirmation.frameID),
+              recovery.confirm() else { return }
         TestPattern.close()
         sidecarAutomation.cancel()
         controlPanel.finishRecovery()

@@ -264,7 +264,7 @@ struct RecoveryPolicy {
         observedOwnRemoval = true
     }
 
-    /// Receiver 换代后，已有勾选和“看过画面”的结论不能用于新流。
+    /// Receiver 换代后，此前的画面确认不能用于新流。
     mutating func streamLost(now: TimeInterval) {
         guard phase == .awaitingConfirmation else { return }
         move(.waitingStream, now: now)
@@ -577,8 +577,8 @@ struct RecoveryPresentation: Equatable {
         case .awaitingConfirmation:
             title = manualResume ? "核对 Mac 和 Air 的画面" : "5 · 逐屏核对动态画面"
             instruction = manualResume
-                ? "本次仅恢复 AirDisplay，不确认随航是否恢复。点「显示核对标记」，确认 Mac 和 Air 的编号及动态计数不同，再恢复输入。"
-                : "点「显示核对标记」，看三块实际屏幕上的编号、颜色和变化的计数是否各不相同。逐项勾选后再恢复输入；若仍然重复，请报告失败。"
+                ? "本次仅恢复 AirDisplay，不确认随航是否恢复。点「显示核对标记」，核对 Mac 和 Air 的编号不同、计数持续变化，再点「画面正确，恢复输入」。"
+                : "点「显示核对标记」，核对 Mac 主屏、iPad 和 Air 的编号和颜色各不相同、计数持续变化。无误后点「画面正确，恢复输入」。若仍然重复，请报告失败。"
             step = 5; busy = false
         case .paused(let reason):
             title = "恢复已暂停"
@@ -589,25 +589,16 @@ struct RecoveryPresentation: Equatable {
     }
 }
 
-/// 勾选必须属于同一轮恢复、同一条已交付画面的流。
-struct RecoveryVerification {
-    private(set) var operation: UInt64 = 0
-    private(set) var frameID: UInt64?
-    private var checked = Set<Int>()
-    private var required = Set([0, 1, 2])
-    mutating func update(operation: UInt64, frameID: UInt64?, manualResume: Bool = false) {
-        let required = manualResume ? Set([0, 2]) : Set([0, 1, 2])
-        if self.operation != operation || self.frameID != frameID || self.required != required {
-            self.operation = operation; self.frameID = frameID; checked.removeAll()
-            self.required = required
-        }
-    }
-    mutating func set(_ index: Int, checked: Bool) {
-        guard frameID != nil, required.contains(index) else { return }
-        if checked { self.checked.insert(index) } else { self.checked.remove(index) }
-    }
-    func isChecked(_ index: Int) -> Bool { checked.contains(index) }
-    func permitsConfirmation(operation: UInt64, frameID: UInt64?) -> Bool {
-        frameID != nil && self.frameID == frameID && self.operation == operation && checked == required
+/// 点击后刷新拓扑可能切换流，不能用刷新后的画面代替用户确认的画面。
+struct RecoveryConfirmation: Equatable {
+    let operation: UInt64
+    let frameID: UInt64
+    let manualResume: Bool
+
+    init?(presentation: RecoveryPresentation, operation: UInt64) {
+        guard presentation.canConfirm, let frameID = presentation.frameID else { return nil }
+        self.operation = operation
+        self.frameID = frameID
+        manualResume = presentation.manualResume
     }
 }

@@ -28,7 +28,6 @@ enum RecoveryTests {
         testAutomaticTopology()
         testSidecarAutomation()
         testReconnectTrigger()
-        testVerificationEpochs()
         testRecoveryPresentation()
         await testCaptureTransitions()
         await testFrameDrain()
@@ -553,31 +552,6 @@ enum RecoveryTests {
         expect(completed.wait(timeout: .now()) == .success, "drain capture, packing and final submission before removal")
     }
 
-    static func testVerificationEpochs() {
-        var verification = RecoveryVerification()
-        verification.set(0, checked: true)
-        expect(!verification.permitsConfirmation(operation: 0, frameID: nil), "no frame means no visual confirmation")
-        verification.update(operation: 1, frameID: 42)
-        for index in 0..<3 { verification.set(index, checked: true) }
-        expect(verification.permitsConfirmation(operation: 1, frameID: 42), "three checks belong to current frame")
-        verification.update(operation: 1, frameID: 42)
-        expect(verification.permitsConfirmation(operation: 1, frameID: 42), "polling the same frame retains checks")
-        verification.update(operation: 1, frameID: 43)
-        expect(!verification.permitsConfirmation(operation: 1, frameID: 43), "new connection invalidates all old checks")
-        expect(!verification.isChecked(0) && !verification.isChecked(1) && !verification.isChecked(2), "every check resets")
-        for index in 0..<3 { verification.set(index, checked: true) }
-        verification.update(operation: 2, frameID: 43)
-        expect(!verification.permitsConfirmation(operation: 2, frameID: 43), "new recovery invalidates same-stream checks")
-        verification.update(operation: 2, frameID: 43, manualResume: true)
-        verification.set(0, checked: true); verification.set(2, checked: true)
-        expect(verification.permitsConfirmation(operation: 2, frameID: 43), "AirDisplay-only restoration needs Mac and Air, not an absent iPad")
-        verification.update(operation: 2, frameID: 43, manualResume: false)
-        expect(!verification.permitsConfirmation(operation: 2, frameID: 43), "manual confirmation cannot become full Sidecar confirmation")
-        verification.update(operation: 2, frameID: nil)
-        verification.set(0, checked: true)
-        expect(!verification.isChecked(0), "disconnected state cannot collect checks")
-    }
-
     static func testRecoveryPresentation() {
         var policy = RecoveryPolicy()
         var model = RecoveryPresentation(policy: policy, frameID: nil)
@@ -599,6 +573,15 @@ enum RecoveryTests {
         _ = observations(&policy, all, from: 7)
         expect(RecoveryPresentation(policy: policy, frameID: 42).canConfirm, "only a stable delivered frame offers confirmation")
         expect(!RecoveryPresentation(policy: policy, frameID: nil).canConfirm, "lost connection immediately disables confirm")
+        func click(_ operation: UInt64, _ frame: UInt64?, changing: Bool = false) -> RecoveryConfirmation? {
+            let view = RecoveryPresentation(policy: policy, frameID: frame, changingDisplay: changing)
+            return RecoveryConfirmation(presentation: view, operation: operation)
+        }
+        let selected = click(1, 42)
+        expect(selected != nil && selected == click(1, 42), "stable session accepts its explicit click")
+        expect(selected != click(1, 43), "replacement stream rejects stale click")
+        expect(selected != click(2, 42), "new operation rejects stale click")
+        expect(click(1, nil) == nil && click(1, 42, changing: true) == nil, "lost or changing display blocks click")
         policy.streamLost(now: 9)
         expect(policy.phase == .waitingStream && !policy.confirm(), "stream loss requires a fresh frame and another human check")
         policy.pause("cancelled", now: 10)

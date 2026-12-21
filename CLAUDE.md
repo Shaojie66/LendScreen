@@ -151,6 +151,6 @@ AirDisplay/
 
 恢复逻辑回归：`mkdir -p build && xcrun swiftc -parse-as-library Sender/Sources/RecoveryPolicy.swift Tests/RecoveryTests.swift -o build/recovery-tests && build/recovery-tests`。测试不创建显示器、不改系统设置、不注入真实输入。
 
-Sender 菜单中的恢复入口目前是设备实验：仅支持内建主屏 + AirDisplay + 用户确认是随航的一块副屏。实验期间关闭普通启动及远程输入；必须实际观测到仅内建屏、随后副屏重新接入且稳定，才重建虚拟屏。恢复推流后仍需在 Pro 上逐屏人工确认，才恢复输入。恢复引导界面已接入同一状态机，包含环境确认、重试、取消、仅恢复 AirDisplay 和逐屏勾选；Receiver 换代后须重新核对。按用户要求先完成代码及本地验证，再统一做设备实验；用户已授权本轮切换实验构建，现已备份旧版并正常退出、覆盖安装后启动新版。后续更新仍须先正常退出，当前三屏组合已连续通过三轮真实故障后的同进程恢复与人工画面、输入确认；恢复中重连、取消、休眠唤醒等设备场景与无感兼容仍待验收。
+Sender 菜单中的恢复入口目前是设备实验：仅支持内建主屏 + AirDisplay + 用户确认是随航的一块副屏。实验期间关闭普通启动及远程输入；必须实际观测到仅内建屏、随后副屏重新接入且稳定，才重建虚拟屏。恢复推流后仍需在 Pro 上逐屏人工确认，才恢复输入。恢复引导界面已接入同一状态机，包含环境确认、重试、取消、仅恢复 AirDisplay 和逐屏目视核对后一次点击确认；Receiver 换代后须重新核对。按用户要求先完成代码及本地验证，再统一做设备实验；用户已授权本轮切换实验构建，现已备份旧版并正常退出、覆盖安装后启动新版。后续更新仍须先正常退出，当前三屏组合已连续通过三轮真实故障后的同进程恢复与人工画面、输入确认；恢复中重连、取消、休眠唤醒等设备场景与无感兼容仍待验收。
 
 离屏界面回归：`xcrun swiftc -parse-as-library Sender/Sources/RecoveryPolicy.swift Sender/Sources/ControlPanel.swift Sender/Sources/FirstClickView.swift Sender/Sources/TestPattern.swift Shared/Log.swift Tests/ControlPanelTests.swift -o build/control-panel-tests && build/control-panel-tests`。只验证离屏控件操作与布局，不启动 Sender，不改变现有显示连接。

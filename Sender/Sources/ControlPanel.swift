@@ -19,7 +19,7 @@ final class ControlPanel: NSObject {
         var begin: () -> Void
         var cancel: () -> Void
         var resumeOnly: () -> Void
-        var confirm: () -> Void
+        var confirm: (RecoveryConfirmation) -> Void
         var failed: () -> Void
         var showMarkers: () -> Void
     }
@@ -57,13 +57,10 @@ final class ControlPanel: NSObject {
     private let markerButton = FirstClickButton(title: "显示核对标记", target: nil, action: nil)
     private let confirmButton = FirstClickButton(title: "画面正确，恢复输入", target: nil, action: nil)
     private let failureButton = FirstClickButton(title: "画面仍重复", target: nil, action: nil)
-    private let verificationStack = NSStackView()
-    private var screenChecks: [NSButton] = []
-    private var verification = RecoveryVerification()
+    private var confirmation: RecoveryConfirmation?
     private var presentation: RecoveryPresentation?
     private var lastNotice: String?
     private var recoveryVisible = false
-    private var operation: UInt64 = 0
     private let toggleStack = NSStackView()
     private let advancedToggleStack = NSStackView()
     private let advancedStack = NSStackView()
@@ -243,19 +240,12 @@ final class ControlPanel: NSObject {
         for button in [beginButton, confirmButton, markerButton, failureButton, resumeButton, cancelButton] {
             button.bezelStyle = .rounded; button.font = .systemFont(ofSize: 13)
         }
-        verificationStack.orientation = .vertical; verificationStack.alignment = .leading; verificationStack.spacing = 7
-        for (index, title) in ["Mac 主屏显示自己的编号和动态计数", "iPad 显示独立编号，计数持续变化", "Air 显示另一个独立编号，计数持续变化"].enumerated() {
-            let check = FirstClickButton(checkboxWithTitle: title, target: self, action: #selector(screenChecked(_:)))
-            check.tag = index
-            check.identifier = NSUserInterfaceItemIdentifier("recovery.screen.\(index)")
-            verificationStack.addArrangedSubview(check); screenChecks.append(check)
-        }
         for view in [separator(), NSStackView(views: [recoveryTitle, recoveryProgress]), recoveryDetail, methodPicker, environment,
-                     beginButton, markerButton, verificationStack,
+                     beginButton, markerButton,
                      NSStackView(views: [confirmButton, failureButton]), resumeButton, cancelButton] {
             recoveryStack.addArrangedSubview(view)
         }
-        for view in [recoveryDetail, environment, verificationStack] {
+        for view in [recoveryDetail, environment] {
             view.widthAnchor.constraint(equalTo: recoveryStack.widthAnchor).isActive = true
         }
         recoveryDetail.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -302,17 +292,12 @@ final class ControlPanel: NSObject {
         recoveryLauncher.isHidden = false
     }
 
-    func confirmationMatches(operation: UInt64, frameID: UInt64?) -> Bool {
-        verification.permitsConfirmation(operation: operation, frameID: frameID)
-    }
-
     func updateRecovery(_ value: RecoveryPresentation, operation: UInt64, notice: String? = nil) {
         let layoutChanged = presentation?.phase != value.phase || lastNotice != notice
-        presentation = value; self.operation = operation
+        presentation = value
         lastNotice = notice
         let confirming = value.phase == .awaitingConfirmation
-        verification.update(operation: operation, frameID: confirming && value.canConfirm ? value.frameID : nil,
-                            manualResume: value.manualResume)
+        confirmation = RecoveryConfirmation(presentation: value, operation: operation)
         if value.phase != .idle { recoveryVisible = true }
         recoveryStack.isHidden = !recoveryVisible
         recoveryLauncher.isHidden = recoveryVisible
@@ -327,16 +312,10 @@ final class ControlPanel: NSObject {
         beginButton.isHidden = !value.canBegin
         beginButton.title = value.phase == .idle ? "开始恢复" : "重新开始完整恢复"
         markerButton.isHidden = !confirming
-        verificationStack.isHidden = !confirming
         confirmButton.superview?.isHidden = !confirming
         resumeButton.isHidden = !value.canResumeOnly
         cancelButton.isHidden = value.phase != .idle && !value.canCancel
         cancelButton.title = value.phase == .idle ? "收起" : "取消并保持暂停"
-        for (i, check) in screenChecks.enumerated() {
-            check.isHidden = value.manualResume && i == 1
-            check.state = verification.isChecked(i) ? .on : .off
-            check.isEnabled = value.canConfirm
-        }
         refreshAvailability()
         renderStatus()
         if layoutChanged && panel.isVisible { fitPanelToContent() }
@@ -453,23 +432,19 @@ final class ControlPanel: NSObject {
     private func refreshAvailability() {
         guard let presentation else { return }
         beginButton.isEnabled = presentation.canBegin && confirmedSidecar
-        confirmButton.isEnabled = presentation.canConfirm && confirmationMatches(operation: operation, frameID: presentation.frameID)
+        confirmButton.isEnabled = confirmation != nil
         beginButton.keyEquivalent = beginButton.isEnabled && !beginButton.isHidden ? "\r" : ""
-        confirmButton.keyEquivalent = confirmButton.isEnabled && !confirmButton.superview!.isHidden ? "\r" : ""
     }
 
     @objc private func recoveryTapped() { showRecovery() }
     @objc private func environmentChanged() { refreshAvailability() }
-    @objc private func screenChecked(_ sender: NSButton) {
-        verification.set(sender.tag, checked: sender.state == .on); refreshAvailability()
-    }
     @objc private func beginTapped() { if confirmedSidecar && presentation?.canBegin == true { recoveryActions?.begin() } }
     @objc private func cancelTapped() {
         if presentation?.phase == .idle { finishRecovery() }
         else if presentation?.canCancel == true { recoveryActions?.cancel() }
     }
     @objc private func resumeTapped() { if presentation?.canResumeOnly == true { recoveryActions?.resumeOnly() } }
-    @objc private func confirmTapped() { if confirmButton.isEnabled { recoveryActions?.confirm() } }
+    @objc private func confirmTapped() { if let confirmation { recoveryActions?.confirm(confirmation) } }
     @objc private func failureTapped() { if presentation?.phase == .awaitingConfirmation { recoveryActions?.failed() } }
     @objc private func markersTapped() {
         if presentation?.phase == .awaitingConfirmation { recoveryActions?.showMarkers() }
