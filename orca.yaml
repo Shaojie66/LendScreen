@@ -1,0 +1,5 @@
+# Swift / macOS native app template
+defaultTabs:
+  - title: Agent
+  - title: Git status
+    command: git status --short
