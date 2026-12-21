@@ -30,8 +30,13 @@ enum ControlPanelTests {
             .init(title: "登录时启动", get: { false }, set: { _ in })
         ]
         var starts = 0, cancels = 0, confirms = [RecoveryConfirmation]()
+        var rejectDuringClick: (() -> Void)?
         control.recoveryActions = .init(begin: { starts += 1 }, cancel: { cancels += 1 }, resumeOnly: {},
-                                       confirm: { confirms.append($0) }, failed: {}, showMarkers: {})
+                                       confirm: {
+                                           if let rejectDuringClick { rejectDuringClick(); return false }
+                                           confirms.append($0)
+                                           return true
+                                       }, failed: {}, showMarkers: {})
         let connected = ControlPanel.Status(connection: .streaming, specification: "雷雳网桥 · 1440 × 932 点 @2x · 60 Hz",
                                             input: .enabled, automaticRecovery: "监测中，iPad 重连后将自动恢复",
                                             diagnostic: "HEVC · 三块显示器在线")
@@ -122,6 +127,8 @@ enum ControlPanelTests {
         policy.frameDelivered(now: 7)
         observe(&policy, complete, from: 7)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 42), operation: 1)
+        let detail = find("recovery.detail", in: root) as! NSTextField
+        expect(!detail.stringValue.contains("重新核对"), "initial delivery is not a reconnect")
         expect(confirm.isEnabled && confirms.isEmpty, "ready for direct confirmation without automatic approval")
         for i in 0..<3 {
             expect(find("recovery.screen.\(i)", in: root) == nil, "no per-screen checkboxes")
@@ -135,6 +142,13 @@ enum ControlPanelTests {
         try render(root, name: "confirm-dark")
         panel.appearance = NSAppearance(named: .aqua); NSApp.appearance = NSAppearance(named: .aqua)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
+        expect(detail.stringValue.contains("重新核对"), "direct stream replacement prompts without a disconnected poll")
+        rejectDuringClick = {}
+        confirm.performClick(nil)
+        expect(detail.stringValue.contains("确认未生效"), "rejected button click immediately explains failure")
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1, notice: "请核对三屏排列")
+        expect(detail.stringValue.contains("确认未生效") && detail.stringValue.contains("请核对三屏排列")
+               && detail.stringValue.contains("Air 已重新连接"), "rejection survives polling alongside other warnings")
         expect(confirm.isEnabled && confirms.count == 1 && confirms.first?.frameID == 42, "replacement cannot reuse click")
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: nil), operation: 1)
         confirm.performClick(nil)
@@ -144,7 +158,11 @@ enum ControlPanelTests {
         expect(cancels == 1 && confirms.count == 1, "cancel reaches only the cancellation handler")
 
         policy.pause("显示器配置改变，请确认没有连接其他显示器后重新开始", now: 10)
-        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: nil), operation: 2)
+        let paused = RecoveryPresentation(policy: policy, frameID: nil)
+        rejectDuringClick = { [weak control] in control?.updateRecovery(paused, operation: 2) }
+        confirm.performClick(nil)
+        expect(detail.stringValue.contains("确认未生效") && detail.stringValue.contains("显示器配置改变")
+               && !detail.stringValue.contains("Air 已重新连接"), "late rejection preserves pause reason")
         expect(!begin.isHidden && begin.isEnabled, "paused recovery offers a retry")
         expect(confirm.superview!.isHidden, "paused recovery cannot claim completion")
         try render(root, name: "paused")
@@ -157,9 +175,21 @@ enum ControlPanelTests {
         policy.frameDelivered(now: 12)
         observe(&policy, complete, from: 12)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 44), operation: 3)
+        expect(!detail.stringValue.contains("确认未生效") && !detail.stringValue.contains("重新核对"),
+               "new operation clears both warnings")
+        var waiting = policy
+        waiting.streamLost(now: 15)
+        let lost = RecoveryPresentation(policy: waiting, frameID: nil)
+        rejectDuringClick = { [weak control] in control?.updateRecovery(lost, operation: 3) }
+        confirm.performClick(nil)
+        rejectDuringClick = nil
+        expect(detail.stringValue.contains("确认未生效") && !confirm.isEnabled, "lost delivery shows rejection")
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 45), operation: 3)
+        expect(detail.stringValue.contains("Air 已重新连接") && detail.stringValue.contains("重新核对"),
+               "reconnect after waiting also prompts for Mac and Air")
         expect(confirm.isEnabled, "Mac and Air can be confirmed directly")
         confirm.performClick(nil)
-        expect(confirms.count == 2 && confirms.last?.manualResume == true && confirms.last?.frameID == 44,
+        expect(confirms.count == 2 && confirms.last?.manualResume == true && confirms.last?.frameID == 45,
                "AirDisplay-only confirmation carries its own scope")
         expect(!panel.isVisible, "layout checks never present the window")
         print("PASS: \(checks) offscreen control-panel checks; no Sender or display connection started")

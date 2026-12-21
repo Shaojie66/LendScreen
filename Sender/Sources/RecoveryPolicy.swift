@@ -333,6 +333,17 @@ struct RecoveryPolicy {
         move(.awaitingConfirmation, now: now)
     }
 
+    /// 先在副本上完成状态校验。服务器串行复核失败时，仍停留在待确认状态。
+    mutating func accept(_ click: RecoveryConfirmation, operation: UInt64, frameID: UInt64?,
+                         changingDisplay: Bool, unlock: (UInt64, UInt64) -> Bool) -> Bool {
+        let current = RecoveryPresentation(policy: self, frameID: frameID, changingDisplay: changingDisplay)
+        var completed = self
+        guard click == RecoveryConfirmation(presentation: current, operation: operation),
+              completed.confirm(), unlock(operation, click.frameID) else { return false }
+        self = completed
+        return true
+    }
+
     mutating func confirm() -> Bool {
         guard phase == .awaitingConfirmation, canConfirm else { return false }
         phase = .idle; longUserWait = false; return true

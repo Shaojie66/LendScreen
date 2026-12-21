@@ -582,9 +582,30 @@ enum RecoveryTests {
         expect(selected != click(1, 43), "replacement stream rejects stale click")
         expect(selected != click(2, 42), "new operation rejects stale click")
         expect(click(1, nil) == nil && click(1, 42, changing: true) == nil, "lost or changing display blocks click")
+        let submitted = selected!
+        var calls = 0
+        func reject(_ operation: UInt64, _ frame: UInt64) -> Bool {
+            calls += 1
+            return false
+        }
+        for (operation, frame, changing) in [(UInt64(2), UInt64?(42), false), (1, 43, false),
+                                              (1, nil, false), (1, 42, true)] {
+            expect(!policy.accept(submitted, operation: operation, frameID: frame, changingDisplay: changing,
+                                  unlock: reject), "stale click rejected before unlocking")
+        }
+        expect(calls == 0, "invalid confirmation never reaches server")
+        expect(!policy.accept(submitted, operation: 1, frameID: 42, changingDisplay: false, unlock: reject)
+               && calls == 1 && policy.phase == .awaitingConfirmation, "server rejection preserves the recovery lock")
+        var success = policy
+        expect(success.accept(submitted, operation: 1, frameID: 42, changingDisplay: false,
+                              unlock: { $0 == 1 && $1 == 42 }) && success.isIdle, "one valid click completes recovery")
         policy.streamLost(now: 9)
         expect(policy.phase == .waitingStream && !policy.confirm(), "stream loss requires a fresh frame and another human check")
+        expect(!policy.accept(submitted, operation: 1, frameID: 42, changingDisplay: false, unlock: reject)
+               && calls == 1, "lost stream cannot use an old click even with its previous ID")
         policy.pause("cancelled", now: 10)
+        expect(!policy.accept(submitted, operation: 1, frameID: 42, changingDisplay: false, unlock: reject)
+               && calls == 1, "pause blocks the old click")
         model = RecoveryPresentation(policy: policy, frameID: 42)
         expect(model.canBegin && model.canResumeOnly && !model.canConfirm && !model.canCancel, "paused has explicit retry/restore choices, no success")
         var nanMode = builtin; nanMode.refreshRate = .nan

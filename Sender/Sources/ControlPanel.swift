@@ -19,7 +19,7 @@ final class ControlPanel: NSObject {
         var begin: () -> Void
         var cancel: () -> Void
         var resumeOnly: () -> Void
-        var confirm: (RecoveryConfirmation) -> Void
+        var confirm: (RecoveryConfirmation) -> Bool
         var failed: () -> Void
         var showMarkers: () -> Void
     }
@@ -60,6 +60,10 @@ final class ControlPanel: NSObject {
     private var confirmation: RecoveryConfirmation?
     private var presentation: RecoveryPresentation?
     private var lastNotice: String?
+    private var displayedOperation: UInt64?
+    private var previousStream: UInt64?
+    private var recheckStream = false
+    private var rejectedConfirmation = false
     private var recoveryVisible = false
     private let toggleStack = NSStackView()
     private let advancedToggleStack = NSStackView()
@@ -293,7 +297,13 @@ final class ControlPanel: NSObject {
     }
 
     func updateRecovery(_ value: RecoveryPresentation, operation: UInt64, notice: String? = nil) {
-        let layoutChanged = presentation?.phase != value.phase || lastNotice != notice
+        let phaseChanged = presentation?.phase != value.phase
+        if displayedOperation != operation || (value.phase == .idle && phaseChanged) {
+            displayedOperation = operation
+            previousStream = nil
+            recheckStream = false
+            rejectedConfirmation = false
+        }
         presentation = value
         lastNotice = notice
         let confirming = value.phase == .awaitingConfirmation
@@ -303,7 +313,22 @@ final class ControlPanel: NSObject {
         recoveryLauncher.isHidden = recoveryVisible
         if case .paused = value.phase { recoveryTitle.stringValue = "选择如何继续" }
         else { recoveryTitle.stringValue = value.title }
-        recoveryDetail.stringValue = value.detail + (notice.map { "\n\n" + $0 } ?? "")
+        // 轮询可能直接看到下一条流，也可能先看到断线。等待期间保留上一条流的代号。
+        if confirming, let stream = value.frameID {
+            if let previousStream, previousStream != stream { recheckStream = true }
+            previousStream = stream
+        } else if previousStream != nil && (confirming || value.phase == .waitingStream) {
+            recheckStream = true
+        }
+        var details = [value.detail]
+        if rejectedConfirmation { details.append("本次确认未生效。请按当前提示重新核对画面后再确认。") }
+        if confirming && value.frameID != nil && recheckStream {
+            details.append("Air 已重新连接或切换画面流，请重新核对当前画面。")
+        }
+        if let notice { details.append(notice) }
+        let detail = details.joined(separator: "\n\n")
+        let layoutChanged = phaseChanged || recoveryDetail.stringValue != detail
+        recoveryDetail.stringValue = detail
         recoveryProgress.isHidden = !value.busy
         if value.busy { recoveryProgress.startAnimation(nil) } else { recoveryProgress.stopAnimation(nil) }
         environment.isHidden = !value.canBegin
@@ -444,7 +469,15 @@ final class ControlPanel: NSObject {
         else if presentation?.canCancel == true { recoveryActions?.cancel() }
     }
     @objc private func resumeTapped() { if presentation?.canResumeOnly == true { recoveryActions?.resumeOnly() } }
-    @objc private func confirmTapped() { if let confirmation { recoveryActions?.confirm(confirmation) } }
+    @objc private func confirmTapped() {
+        if let confirmation, recoveryActions?.confirm(confirmation) == true { return }
+        // 回调可能已切换到暂停或等待新流，保留最新阶段及其原因。
+        guard let presentation, let displayedOperation else { return }
+        rejectedConfirmation = true
+        revealRecovery()
+        updateRecovery(presentation, operation: displayedOperation, notice: lastNotice)
+    }
+
     @objc private func failureTapped() { if presentation?.phase == .awaitingConfirmation { recoveryActions?.failed() } }
     @objc private func markersTapped() {
         if presentation?.phase == .awaitingConfirmation { recoveryActions?.showMarkers() }

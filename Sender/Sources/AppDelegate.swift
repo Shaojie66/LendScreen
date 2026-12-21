@@ -107,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             begin: { [weak self] in self?.beginRecovery() },
             cancel: { [weak self] in self?.cancelRecovery() },
             resumeOnly: { [weak self] in self?.resumeDisplayOnly() },
-            confirm: { [weak self] in self?.confirmRecovery($0) },
+            confirm: { [weak self] in self?.confirmRecovery($0) ?? false },
             failed: { [weak self] in self?.reportRecoveryFailure() },
             showMarkers: { [weak self] in self?.showTestWindows() }
         )
@@ -734,12 +734,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshPanel()
     }
 
-    private func confirmRecovery(_ confirmation: RecoveryConfirmation) {
+    private func confirmRecovery(_ confirmation: RecoveryConfirmation) -> Bool {
         tickRecovery()
-        let current = RecoveryPresentation(policy: recovery, frameID: server.deliveryID, changingDisplay: changingDisplay)
-        guard confirmation == RecoveryConfirmation(presentation: current, operation: recoveryToken),
-              server.confirmInput(operation: recoveryToken, frameID: confirmation.frameID),
-              recovery.confirm() else { return }
+        guard recovery.accept(confirmation, operation: recoveryToken, frameID: server.deliveryID,
+                              changingDisplay: changingDisplay, unlock: server.confirmInput) else {
+            refreshPanel()
+            return false
+        }
         TestPattern.close()
         sidecarAutomation.cancel()
         controlPanel.finishRecovery()
@@ -748,6 +749,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if autoRecoverSidecar { automaticRecoveryStatus = "正在重新建立监测基线" }
         lastStats = "本轮画面已由用户确认；重复恢复可靠性仍需设备验收"
         logRecovery(); refreshPanel()
+        return true
     }
 
     private func logRecovery() {
