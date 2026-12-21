@@ -174,7 +174,7 @@ enum RecoveryTests {
         expect(!observations(&policy, three, from: 10), "new screen waits for system topology")
         expect(policy.phase == .waitingStream, "current virtual online and stable")
         expect(!policy.confirm(), "topology does not prove frames")
-        policy.frameDelivered(now: 12)
+        policy.observeDelivery(42, now: 12)
         expect(!policy.confirm(), "confirmation also needs fresh stable topology")
         _ = observations(&policy, three, from: 12)
         expect(policy.phase == .awaitingConfirmation && policy.canConfirm, "frame remains pending human confirmation")
@@ -203,7 +203,7 @@ enum RecoveryTests {
         p.checkDeadline(now: 80)
         expect(p.phase == .waitingSidecar && p.longUserWait && !p.canConfirm, "slow user remains waiting without implying success")
         p.resumeManually(now: 81)
-        p.frameDelivered(now: 82)
+        p.observeDelivery(42, now: 82)
         expect(!p.confirm(), "manual resume does not bypass confirmation")
         _ = observations(&p, baseline, from: 82)
         expect(p.confirm(), "explicit manual picture confirmation available")
@@ -255,7 +255,7 @@ enum RecoveryTests {
         var recreated = owned; recreated.id = 20
         let all = TopologySnapshot([builtin, sidecar, recreated])
         _ = observations(&p, all, from: 404)
-        p.frameDelivered(now: 406)
+        p.observeDelivery(42, now: 406)
         _ = observations(&p, all, from: 406)
         p.checkDeadline(now: 900)
         model = RecoveryPresentation(policy: p, frameID: 42)
@@ -291,7 +291,7 @@ enum RecoveryTests {
         var rebuilt = owned; rebuilt.id = 20
         let all = TopologySnapshot([builtin, sidecar, rebuilt])
         _ = observations(&p, all, from: 4)
-        p.frameDelivered(now: 6)
+        p.observeDelivery(42, now: 6)
         expect(!p.confirm(), "self rebuild still requires current stable topology and human verification")
         _ = observations(&p, all, from: 6)
         expect(p.confirm(), "explicit three-screen confirmation completes self rebuild")
@@ -569,7 +569,7 @@ enum RecoveryTests {
         var owned = self.owned; owned.id = 20
         let all = TopologySnapshot([builtin, sidecar, owned])
         _ = observations(&policy, all, from: 5)
-        policy.frameDelivered(now: 7)
+        policy.observeDelivery(42, now: 7)
         _ = observations(&policy, all, from: 7)
         expect(RecoveryPresentation(policy: policy, frameID: 42).canConfirm, "only a stable delivered frame offers confirmation")
         expect(!RecoveryPresentation(policy: policy, frameID: nil).canConfirm, "lost connection immediately disables confirm")
@@ -599,7 +599,24 @@ enum RecoveryTests {
         var success = policy
         expect(success.accept(submitted, operation: 1, frameID: 42, changingDisplay: false,
                               unlock: { $0 == 1 && $1 == 42 }) && success.isIdle, "one valid click completes recovery")
-        policy.streamLost(now: 9)
+        var switched = policy
+        expect(click(1, 43) == nil, "a refresh before the next tick cannot borrow stability")
+        switched.observeDelivery(43, now: 8.75)
+        expect(!switched.canConfirm && !switched.confirm(), "direct replacement resets stability")
+        for i in 0...6 {
+            let now = 9 + Double(i) * 0.25
+            _ = switched.observe(all, now: now, reconfiguredAt: 7)
+            switched.observeDelivery(43, now: now)
+            if i == 0 { expect(!switched.canConfirm, "first sample cannot confirm a replacement") }
+        }
+        expect(!switched.accept(submitted, operation: 1, frameID: 43, changingDisplay: false, unlock: reject)
+               && calls == 1, "old click fails even after replacement stabilizes")
+        let current = RecoveryPresentation(policy: switched, frameID: 43)
+        expect(current.canConfirm, "stable replacement enables confirmation")
+        let fresh = RecoveryConfirmation(presentation: current, operation: 1)!
+        expect(switched.accept(fresh, operation: 1, frameID: 43, changingDisplay: false,
+                               unlock: { $0 == 1 && $1 == 43 }), "one fresh click unlocks replacement")
+        policy.observeDelivery(nil, now: 9)
         expect(policy.phase == .waitingStream && !policy.confirm(), "stream loss requires a fresh frame and another human check")
         expect(!policy.accept(submitted, operation: 1, frameID: 42, changingDisplay: false, unlock: reject)
                && calls == 1, "lost stream cannot use an old click even with its previous ID")

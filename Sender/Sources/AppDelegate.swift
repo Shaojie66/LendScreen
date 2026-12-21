@@ -232,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "恢复显示连接…", action: #selector(openRecovery), keyEquivalent: "")
         menu.items.last?.isEnabled = !changingDisplay
         menu.addItem(withTitle: "核对三屏画面…", action: #selector(openRecovery), keyEquivalent: "")
-        menu.items.last?.isEnabled = recovery.phase == .awaitingConfirmation && recovery.canConfirm && server.hasDeliveredFrame
+        menu.items.last?.isEnabled = RecoveryPresentation(policy: recovery, frameID: server.deliveryID, changingDisplay: changingDisplay).canConfirm
         menu.addItem(withTitle: "取消恢复（保持暂停）", action: #selector(cancelRecovery), keyEquivalent: "")
         menu.items.last?.isEnabled = !recovery.isIdle && !isRecoveryPaused
         menu.addItem(withTitle: "仅恢复 AirDisplay（不代表随航已修复）", action: #selector(resumeDisplayOnly), keyEquivalent: "")
@@ -606,9 +606,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         guard !isRecoveryPaused else { return }
-        if recovery.phase == .awaitingConfirmation && server.deliveryID == nil {
-            recovery.streamLost(now: now)
-        }
         let before = recovery.phase
         recovery.checkDeadline(now: now)
         if case .paused(let reason) = recovery.phase { pauseRecovery(reason); return }
@@ -657,7 +654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard operationGate.allowRecoveryStart(recoveryToken) else { return }
             server.resume()
         }
-        if recovery.phase == .waitingStream, server.hasDeliveredFrame { recovery.frameDelivered(now: now) }
+        recovery.observeDelivery(server.deliveryID, now: now)
         if before != .awaitingConfirmation, recovery.phase == .awaitingConfirmation,
            let baseline = recoveryBaseline, let current = snapshot {
             let pairs: [(UInt32, UInt32?)] = [

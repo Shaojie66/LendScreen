@@ -30,10 +30,13 @@ enum ControlPanelTests {
             .init(title: "登录时启动", get: { false }, set: { _ in })
         ]
         var starts = 0, cancels = 0, confirms = [RecoveryConfirmation]()
+        var announcements = [String]()
+        control.announce = { announcements.append($0) }
+        var rejectedClick: RecoveryConfirmation?
         var rejectDuringClick: (() -> Void)?
         control.recoveryActions = .init(begin: { starts += 1 }, cancel: { cancels += 1 }, resumeOnly: {},
                                        confirm: {
-                                           if let rejectDuringClick { rejectDuringClick(); return false }
+                                           if let rejectDuringClick { rejectedClick = $0; rejectDuringClick(); return false }
                                            confirms.append($0)
                                            return true
                                        }, failed: {}, showMarkers: {})
@@ -124,7 +127,7 @@ enum ControlPanelTests {
         var recreated = owned; recreated.id = 20
         let complete = TopologySnapshot([builtin, sidecar, recreated])
         observe(&policy, complete, from: 5)
-        policy.frameDelivered(now: 7)
+        policy.observeDelivery(42, now: 7)
         observe(&policy, complete, from: 7)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 42), operation: 1)
         let detail = find("recovery.detail", in: root) as! NSTextField
@@ -141,14 +144,30 @@ enum ControlPanelTests {
         panel.appearance = dark; NSApp.appearance = dark
         try render(root, name: "confirm-dark")
         panel.appearance = NSAppearance(named: .aqua); NSApp.appearance = NSAppearance(named: .aqua)
-        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
+        let replacement = RecoveryPresentation(policy: policy, frameID: 43)
+        rejectDuringClick = { [weak control] in control?.updateRecovery(replacement, operation: 1) }
+        confirm.performClick(nil)
+        expect(rejectedClick?.frameID == 42 && detail.stringValue.contains("等待连接稳定"),
+               "switch during click rejects the displayed stream and explains the wait")
         expect(detail.stringValue.contains("重新核对"), "direct stream replacement prompts without a disconnected poll")
+        expect(!confirm.isEnabled && announcements.count == 2 && announcements[0].contains("重新核对") && announcements[1].contains("等待连接稳定"),
+               "only the replacement announces and it cannot borrow the first stream's stability")
+        policy.observeDelivery(43, now: 8.75)
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
+        expect(!confirm.isEnabled && detail.stringValue.contains("重新核对"), "wait for stable replacement")
+        observe(&policy, complete, from: 9)
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1)
         rejectDuringClick = {}
         confirm.performClick(nil)
         expect(detail.stringValue.contains("确认未生效"), "rejected button click immediately explains failure")
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 43), operation: 1, notice: "请核对三屏排列")
         expect(detail.stringValue.contains("确认未生效") && detail.stringValue.contains("请核对三屏排列")
                && detail.stringValue.contains("Air 已重新连接"), "rejection survives polling alongside other warnings")
+        expect(announcements.count == 3 && announcements.last!.contains("确认未生效"), "polls do not repeat either alert")
+        panel.setContentSize(NSSize(width: 480, height: 700))
+        try render(root, name: "replacement")
+        expect(detail.bounds.height >= detail.fittingSize.height && detail.convert(detail.bounds, to: root).minY >
+               confirm.convert(confirm.bounds, to: root).maxY, "combined warnings fit above confirmation at minimum width")
         expect(confirm.isEnabled && confirms.count == 1 && confirms.first?.frameID == 42, "replacement cannot reuse click")
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: nil), operation: 1)
         confirm.performClick(nil)
@@ -157,12 +176,13 @@ enum ControlPanelTests {
         (find("recovery.cancel", in: root) as! NSButton).performClick(nil)
         expect(cancels == 1 && confirms.count == 1, "cancel reaches only the cancellation handler")
 
-        policy.pause("显示器配置改变，请确认没有连接其他显示器后重新开始", now: 10)
+        policy.pause("显示器配置改变，请确认没有连接其他显示器后重新开始", now: 10.75)
         let paused = RecoveryPresentation(policy: policy, frameID: nil)
         rejectDuringClick = { [weak control] in control?.updateRecovery(paused, operation: 2) }
         confirm.performClick(nil)
         expect(detail.stringValue.contains("确认未生效") && detail.stringValue.contains("显示器配置改变")
-               && !detail.stringValue.contains("Air 已重新连接"), "late rejection preserves pause reason")
+               && !detail.stringValue.contains("Air 已重新连接") && !detail.stringValue.contains("再确认")
+               && announcements.last!.contains("已暂停"), "late rejection preserves pause reason without unavailable action")
         expect(!begin.isHidden && begin.isEnabled, "paused recovery offers a retry")
         expect(confirm.superview!.isHidden, "paused recovery cannot claim completion")
         try render(root, name: "paused")
@@ -172,19 +192,27 @@ enum ControlPanelTests {
         try render(root, name: "narrow-error")
         expect((find("recovery.detail", in: root) as! NSTextField).stringValue.contains(longNotice), "long error remains complete at minimum width")
         policy.resumeManually(now: 11)
-        policy.frameDelivered(now: 12)
+        policy.observeDelivery(44, now: 12)
         observe(&policy, complete, from: 12)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 44), operation: 3)
         expect(!detail.stringValue.contains("确认未生效") && !detail.stringValue.contains("重新核对"),
                "new operation clears both warnings")
         var waiting = policy
-        waiting.streamLost(now: 15)
+        waiting.observeDelivery(nil, now: 15)
         let lost = RecoveryPresentation(policy: waiting, frameID: nil)
         rejectDuringClick = { [weak control] in control?.updateRecovery(lost, operation: 3) }
         confirm.performClick(nil)
         rejectDuringClick = nil
         expect(detail.stringValue.contains("确认未生效") && !confirm.isEnabled, "lost delivery shows rejection")
+        expect(announcements.last!.contains("等待 Air") && !detail.stringValue.contains("再确认"), "lost stream asks to wait")
+        let beforeReconnect = announcements.count
+        policy = waiting
+        policy.observeDelivery(45, now: 16)
         control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 45), operation: 3)
+        observe(&policy, complete, from: 16)
+        control.updateRecovery(RecoveryPresentation(policy: policy, frameID: 45), operation: 3)
+        expect(announcements.count == beforeReconnect + 1 && announcements.last!.contains("重新核对"),
+               "one reconnect announcement across waiting and stable polls")
         expect(detail.stringValue.contains("Air 已重新连接") && detail.stringValue.contains("重新核对"),
                "reconnect after waiting also prompts for Mac and Air")
         expect(confirm.isEnabled, "Mac and Air can be confirmed directly")

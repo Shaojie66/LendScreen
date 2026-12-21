@@ -264,10 +264,14 @@ struct RecoveryPolicy {
         observedOwnRemoval = true
     }
 
-    /// Receiver 换代后，此前的画面确认不能用于新流。
-    mutating func streamLost(now: TimeInterval) {
-        guard phase == .awaitingConfirmation else { return }
-        move(.waitingStream, now: now)
+    private(set) var pendingFrameID: UInt64?
+
+    /// 两次轮询之间可能已完成重连，即使没看到断线也要重新采样稳定状态。
+    mutating func observeDelivery(_ id: UInt64?, now: TimeInterval) {
+        guard phase == .waitingStream || phase == .awaitingConfirmation,
+              id != pendingFrameID else { return }
+        move(id == nil ? .waitingStream : .awaitingConfirmation, now: now)
+        pendingFrameID = id
     }
 
     /// 返回 true 只表示允许创建本应用显示器，绝不表示画面已恢复。
@@ -328,11 +332,6 @@ struct RecoveryPolicy {
         virtualID = id; enteredAt = now; stability.reset()
     }
 
-    mutating func frameDelivered(now: TimeInterval) {
-        guard phase == .waitingStream else { return }
-        move(.awaitingConfirmation, now: now)
-    }
-
     /// 先在副本上完成状态校验。服务器串行复核失败时，仍停留在待确认状态。
     mutating func accept(_ click: RecoveryConfirmation, operation: UInt64, frameID: UInt64?,
                          changingDisplay: Bool, unlock: (UInt64, UInt64) -> Bool) -> Bool {
@@ -346,7 +345,7 @@ struct RecoveryPolicy {
 
     mutating func confirm() -> Bool {
         guard phase == .awaitingConfirmation, canConfirm else { return false }
-        phase = .idle; longUserWait = false; return true
+        move(.idle, now: enteredAt); return true
     }
 
     mutating func pause(_ reason: String, now: TimeInterval) { move(.paused(reason), now: now) }
@@ -369,6 +368,7 @@ struct RecoveryPolicy {
         }
     }
     private mutating func move(_ phase: Phase, now: TimeInterval) {
+        pendingFrameID = nil
         self.phase = phase; enteredAt = now; stability.reset(); canConfirm = false; longUserWait = false
     }
 }
@@ -547,7 +547,7 @@ struct RecoveryPresentation: Equatable {
         self.phase = policy.phase
         self.frameID = frameID
         manualResume = policy.isManualResume
-        canConfirm = !changingDisplay && policy.phase == .awaitingConfirmation && policy.canConfirm && frameID != nil
+        canConfirm = !changingDisplay && policy.phase == .awaitingConfirmation && policy.canConfirm && frameID != nil && frameID == policy.pendingFrameID
         canBegin = !changingDisplay && (policy.isIdle || { if case .paused = policy.phase { return true }; return false }())
         canCancel = !policy.isIdle && { if case .paused = policy.phase { return false }; return true }()
         canResumeOnly = { if case .paused = policy.phase { return true }; return false }()

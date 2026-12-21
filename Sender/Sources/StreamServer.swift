@@ -51,7 +51,6 @@ final class StreamServer: @unchecked Sendable {
     var deliveryID: UInt64? {
         queue.sync { connection != nil && deliveredFrame && active && !starting && !suspended ? generation : nil }
     }
-    var hasDeliveredFrame: Bool { deliveryID != nil }
     var hasPeer: Bool { queue.sync { connection != nil } }
 
     /// 与消息读取串行，先丢弃已排队的旧输入，再核对确切流代号并启用输入。

@@ -64,6 +64,10 @@ final class ControlPanel: NSObject {
     private var previousStream: UInt64?
     private var recheckStream = false
     private var rejectedConfirmation = false
+    var announce: (String) -> Void = { message in
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                             userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
     private var recoveryVisible = false
     private let toggleStack = NSStackView()
     private let advancedToggleStack = NSStackView()
@@ -304,6 +308,7 @@ final class ControlPanel: NSObject {
             recheckStream = false
             rejectedConfirmation = false
         }
+        let lastFrame = presentation?.frameID
         presentation = value
         lastNotice = notice
         let confirming = value.phase == .awaitingConfirmation
@@ -314,16 +319,20 @@ final class ControlPanel: NSObject {
         if case .paused = value.phase { recoveryTitle.stringValue = "选择如何继续" }
         else { recoveryTitle.stringValue = value.title }
         // 轮询可能直接看到下一条流，也可能先看到断线。等待期间保留上一条流的代号。
+        let reconnected = confirming && value.frameID != nil && previousStream != nil &&
+            (lastFrame != value.frameID || phaseChanged)
         if confirming, let stream = value.frameID {
-            if let previousStream, previousStream != stream { recheckStream = true }
+            if reconnected { recheckStream = true }
             previousStream = stream
         } else if previousStream != nil && (confirming || value.phase == .waitingStream) {
             recheckStream = true
         }
         var details = [value.detail]
-        if rejectedConfirmation { details.append("本次确认未生效。请按当前提示重新核对画面后再确认。") }
+        if rejectedConfirmation { details.append(rejectionMessage(for: value)) }
         if confirming && value.frameID != nil && recheckStream {
-            details.append("Air 已重新连接或切换画面流，请重新核对当前画面。")
+            let message = "Air 已重新连接或切换画面流，请重新核对当前画面。"
+            details.append(message)
+            if reconnected { announce(message) }
         }
         if let notice { details.append(notice) }
         let detail = details.joined(separator: "\n\n")
@@ -469,11 +478,24 @@ final class ControlPanel: NSObject {
         else if presentation?.canCancel == true { recoveryActions?.cancel() }
     }
     @objc private func resumeTapped() { if presentation?.canResumeOnly == true { recoveryActions?.resumeOnly() } }
+    private func rejectionMessage(for value: RecoveryPresentation) -> String {
+        let reason = "本次确认未生效。"
+        switch value.phase {
+        case .paused: return reason + "恢复已暂停，请查看暂停原因。"
+        case .waitingStream: return reason + "请等待 Air 恢复画面。"
+        case .awaitingConfirmation where value.frameID == nil: return reason + "请等待 Air 恢复画面。"
+        case .awaitingConfirmation where !value.canConfirm: return reason + "请等待连接稳定后重新核对画面。"
+        case .awaitingConfirmation: return reason + "请重新核对当前画面后再确认。"
+        default: return reason
+        }
+    }
+
     @objc private func confirmTapped() {
         if let confirmation, recoveryActions?.confirm(confirmation) == true { return }
         // 回调可能已切换到暂停或等待新流，保留最新阶段及其原因。
         guard let presentation, let displayedOperation else { return }
         rejectedConfirmation = true
+        announce(rejectionMessage(for: presentation))
         revealRecovery()
         updateRecovery(presentation, operation: displayedOperation, notice: lastNotice)
     }
