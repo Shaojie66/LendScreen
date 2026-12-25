@@ -1,7 +1,7 @@
 import AppKit
 import Network
 
-/// M3：监听 TCP（Bonjour 广播 _lendscreen._tcp），接收端连上后开始抓屏 + 编码 + 发送。
+/// M3：只在雷雳网桥上监听 TCP（Bonjour 广播 _lendscreen._tcp），接收端连上后开始抓屏 + 编码 + 发送。
 /// 同一时间只服务一个接收端；新连接会顶掉旧的。
 // 网络可变状态仅在 queue 上访问；UI 配置在 MainActor 上，编码描述由锁保护。
 // 输入回调仅在 start 前配置；对外快照通过 queue.sync 读取。
@@ -30,6 +30,10 @@ final class StreamServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "lendscreen.server", qos: .userInteractive)
     private let packingQueue = DispatchQueue(label: "lendscreen.nv12", qos: .userInteractive)
     private var listener: NWListener?
+    /// 当前监听绑在哪块网卡上
+    private var listeningOn: InterfaceLink?
+    /// 服务已启动。雷雳网桥不在时它还在，listener 为空。
+    private var linkWatch: DispatchSourceTimer?
     private var connection: NWConnection?
     private var reader: MessageReader?
     private let capturer = ScreenCapturer()
@@ -46,7 +50,21 @@ final class StreamServer: @unchecked Sendable {
     private var deliveredFrame = false
     @MainActor var onFailure: ((String) -> Void)?
 
-    init(gate: OperationGate) { self.gate = gate }
+    /// 监听哪块网卡、就绪后放行谁。正式版只有默认值这一种，没有任何运行时入口能换掉它。
+    struct Scope {
+        var link: () -> InterfaceLink? = { InterfaceLink.find(AirNet.bridgeInterfaceName) }
+        var accepts: ([String]) -> Bool = AirNet.isThunderboltBridge(only:)
+        var serviceType = AirNet.serviceType
+    }
+    private let scope: Scope
+
+    init(gate: OperationGate) { self.gate = gate; scope = Scope() }
+
+    #if LISTENER_SCOPE_TESTS   // 只在 scripts/check.sh 编译测试时定义，两个 App 的工程里没有
+    init(gate: OperationGate, testScope: Scope) { self.gate = gate; scope = testScope }
+    var scopeInUse: Scope { scope }
+    var listeningPort: UInt16? { queue.sync { listener?.port?.rawValue } }
+    #endif
 
     var deliveryID: UInt64? {
         queue.sync { connection != nil && deliveredFrame && active && !starting && !suspended ? generation : nil }
@@ -87,19 +105,41 @@ final class StreamServer: @unchecked Sendable {
     // MARK: - 监听
 
     func start() {
-        queue.async { self.startListener() }
+        queue.async { [self] in
+            guard linkWatch == nil else { return }
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now(), repeating: 1, leeway: .milliseconds(100))
+            timer.setEventHandler { [weak self] in self?.followLink() }
+            linkWatch = timer
+            timer.resume()
+            setState(.listening)
+        }
     }
 
-    private func startListener() {
-        guard listener == nil else { return }
+    /// 雷雳网桥可能启动时不在、插拔时消失、回来时换序号，每秒核对一次。
+    /// 只换监听口，已经连上的接收端不受影响。
+    private func followLink() {
+        let link = scope.link()
+        guard link != listeningOn || (link != nil && listener == nil) else { return }
+        listener?.cancel()
+        listener = nil
+        listeningOn = link
+        if let link { startListener(on: link) } else { Log.info("雷雳网桥不在，等它出现再监听") }
+    }
+
+    private func startListener(on link: InterfaceLink) {
         do {
-            let l = try NWListener(using: AirNet.tcpParameters())
-            l.service = NWListener.Service(name: "Lend Screen", type: AirNet.serviceType)
+            // requiredInterface 让内核只把从这块网卡收到的连接交给这个监听口，Bonjour 也只在它上面广播。
+            // 换成自己绑 IP_BOUND_IF 的套接字没有这个效果，见 docs/M3-cross-machine.md。
+            let l = try NWListener(using: AirNet.tcpParameters(requiredInterface: link.interface))
+            l.service = NWListener.Service(name: "Lend Screen", type: scope.serviceType)
             l.stateUpdateHandler = { [weak self, weak l] s in
                 guard let self, let l, self.listener === l else { return }
-                Log.info("监听状态：\(s)")
-                if case .ready = s { self.setState(.listening) }
-                if case .failed = s { self.restartListener() }
+                Log.info("监听状态：\(s)，网卡 \(link.interface.name)")
+                if case .failed = s {   // 下一次核对时重建
+                    l.cancel()
+                    self.listener = nil
+                }
             }
             l.newConnectionHandler = { [weak self] c in self?.accept(c) }
             l.start(queue: queue)
@@ -112,16 +152,13 @@ final class StreamServer: @unchecked Sendable {
     func stop() {
         queue.async { [self] in
             stopStreaming(reason: "停止服务")
+            linkWatch?.cancel()
+            linkWatch = nil
             listener?.cancel()
             listener = nil
+            listeningOn = nil
             setState(.stopped)
         }
-    }
-
-    private func restartListener() {
-        listener?.cancel()
-        listener = nil
-        queue.asyncAfter(deadline: .now() + 1) { [weak self] in self?.start() }
     }
 
     // MARK: - 连接
@@ -131,10 +168,10 @@ final class StreamServer: @unchecked Sendable {
             guard let self, let c else { return }
             switch s {
             case .ready:
-                let iface = AirNet.interface(of: c)
-                let name = iface?.name ?? "?"
-                if iface?.type == .wifi {
-                    Log.info("拒绝来自 Wi‑Fi（\(name)）的连接，只接受雷雳网桥")
+                // 核对通过之前不碰正在用的接收端，也不读不写这条连接
+                let names = AirNet.interfaceNames(of: c)
+                guard scope.accepts(names), let name = names.first else {
+                    Log.info("拒绝来自 \(names.isEmpty ? "未知网卡" : names.joined(separator: "、")) 的连接，只接受雷雳网桥")
                     c.cancel()
                     return
                 }
@@ -270,7 +307,7 @@ final class StreamServer: @unchecked Sendable {
         generation &+= 1
         let run = generation, previousStop = stopTask
         let overlays = peerOverlays
-        let direct = peerRaw && interface == AirNet.bridgeInterfaceName
+        let direct = peerRaw && AirNet.isThunderboltBridge(interface)
         lastSent = nil
         cursorBusy = false
         starting = true
@@ -388,7 +425,7 @@ final class StreamServer: @unchecked Sendable {
             do {
                 try await task.value
                 self.queue.async {
-                    guard self.generation == run, self.listener != nil else { return }
+                    guard self.generation == run, self.linkWatch != nil else { return }
                     self.setState(.listening)
                 }
             } catch {

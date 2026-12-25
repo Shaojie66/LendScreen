@@ -47,7 +47,7 @@ This is an experimental project built around my own hardware. As it stands:
 
 - **The renamed build hasn't been run between two Macs yet.** It compiles and passes its tests, but no real connection has been made with it. Every measurement in these docs comes from the version before the rename.
 - **It relies on a private Apple API.** The virtual display is created with `CGVirtualDisplay`. A macOS update could break it, and it won't be on the App Store.
-- **Traffic is not encrypted, and the other end is not authenticated.** The included Receiver connects only over Thunderbolt Bridge. Sender rejects connections arriving over Wi-Fi, but does not block other devices on a wired network or VPN. Use it only on a network you trust, between two machines you trust.
+- **Traffic is not encrypted, and the other end is not authenticated.** Sender listens and advertises only on Thunderbolt Bridge, so devices on Wi-Fi, a wired network or a VPN can't connect; Receiver uses only Thunderbolt Bridge too. But any machine that can be plugged into this Mac with the cable can connect, see the extended display, and send keyboard and trackpad input. Only plug in machines you trust. The Thunderbolt-only restriction has been tested on a single Mac, not yet between two real ones.
 - **Only one Mac can lend its screen at a time.** Connecting another replaces the current one.
 - **No audio.** Only video and keyboard/trackpad input are sent.
 - **Fixed resolution.** 2880×1864 pixels at 60 Hz, chosen for the 15-inch MacBook Air. If the second Mac uses different display scaling, text may look slightly soft.

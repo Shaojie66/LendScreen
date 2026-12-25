@@ -60,8 +60,9 @@
    - v1 用 TCP + `TCP_NODELAY`。线直连基本不丢包，TCP 足够，实现也最简单。
    - 通过 hello 协商叠加能力。仅在底帧已发送（直传时还须收到确认）且没有待发送的完整画面时，才允许发送相对此帧的累计变化区域。接收端只叠加到匹配的底帧。
    - 压缩视频每帧加长度前缀：帧号、抓取时间戳、是否关键帧、数据长度，后面跟编码数据。关键帧前带上参数集（SPS/PPS/VPS）。
-   - 发现机制：Bonjour（`_lendscreen._tcp`），**优先走雷雳网桥接口**（通常是 `bridge0`，地址是 169.254.x.x）。默认不走 Wi‑Fi。
-   - **M3 实现**：Network.framework 的 `NWPathMonitor` 看不到 bridge0，不能按网卡类型筛选。做法是：Receiver 用 `NWBrowser` 找服务，只选 `result.interfaces` 里有 bridge0 的结果，并把这块 `NWInterface` 设为连接的 `requiredInterface`；Sender 拒绝从 Wi‑Fi 进来的连接。
+   - 发现机制：Bonjour（`_lendscreen._tcp`），**只走雷雳网桥接口**（`bridge0`，地址是 169.254.x.x），不走其他网卡。
+   - **M3 实现**：Network.framework 的 `NWPathMonitor` 看不到 bridge0，不能按网卡类型筛选。做法是：Receiver 用 `NWBrowser` 找服务，只选 `result.interfaces` 里有 bridge0 的结果，并把这块 `NWInterface` 设为连接的 `requiredInterface`。
+   - **Sender 只接受雷雳网桥**：监听用 `requiredInterface` 限定，连接就绪后、读写数据前再核对全部网卡，取不到就拒绝；每秒核对网桥，消失、回来或变化时重建监听。判断只用 `AirNet.isThunderboltBridge`，不看网卡类型和前缀，也不只看第一块网卡。不能改用自己绑 `IP_BOUND_IF` 的套接字，原因见 `docs/M3-cross-machine.md`。由 `Tests/ListenerScopeTests.swift` 守着。
    - 控制消息和帧头一样固定 32 字节（magic 区分），包括像素提交确认、请求关键帧、ping/pong（估算两机时钟差，算端到端延迟）。
    - 两个 App 都要 `NSBonjourServices` + `NSLocalNetworkUsageDescription`（macOS 15+ 本地网络权限），写在各自的 `Info.plist` 里。
 5. **菜单栏界面**：开始/停止、分辨率、码率，统计信息（fps、编码耗时、实际码率）。
@@ -143,6 +144,9 @@ LendScreen/
 ├── project.yml        xcodegen 工程定义（生成的 .xcodeproj 不提交）
 ├── Config/            xcconfig；Local.xcconfig 不提交
 ├── Shared/            协议定义（两个 App 共用，M2 起）
+├── Tests/             回归测试
+├── scripts/check.sh   类型检查加全部测试，提交前跑
+├── .githooks/         pre-commit，调用 scripts/check.sh
 ├── Sender/            Pro 上的菜单栏 App（Info.plist 只放 Xcode 无法自动生成的键）
 └── Receiver/          Air 上的接收 App
 ```
@@ -150,6 +154,8 @@ LendScreen/
 安装：Sender 装在 Pro 的 `/Applications/LendScreenSender.app`（登录项和权限都认这个位置），更新时先退出再覆盖。从改名前的版本换过来，要两台一起换并重新授权，步骤见 `docs/rename-to-lend-screen.md`。
 
 构建：`xcodegen generate && xcodebuild -project LendScreen.xcodeproj -scheme Sender -derivedDataPath build build`，产物在 `build/Build/Products/Debug/`（已忽略）。
+
+全部检查：`bash scripts/check.sh`，约 15 秒，包含两个 App 的类型检查和 `Tests/` 里的全部测试。提交前自动跑要在本机启用一次：`git config core.hooksPath .githooks`。
 
 恢复逻辑回归：`mkdir -p build && xcrun swiftc -parse-as-library Sender/Sources/RecoveryPolicy.swift Tests/RecoveryTests.swift -o build/recovery-tests && build/recovery-tests`。测试不创建显示器、不改系统设置、不注入真实输入。
 

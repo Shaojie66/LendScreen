@@ -4,11 +4,21 @@ import Network
 /// 网络约定：Bonjour 服务类型、TCP 参数、控制消息、接收端拆包。
 enum AirNet {
     static let serviceType = "_lendscreen._tcp"
-    /// 雷雳网桥接口名。视频只走这块网卡，不走 Wi‑Fi。
+    /// 雷雳网桥接口名。画面和键鼠只走这块网卡。
     static let bridgeInterfaceName = "bridge0"
 
-    /// requiredInterface 不为空时连接被钉死在这块网卡上（接收端传 bridge0）
-    static func tcpParameters(requiredInterface: NWInterface? = nil) -> NWParameters {
+    /// 两端共用的唯一判断：这块网卡是不是雷雳网桥。
+    /// 只认全名：虚拟机和互联网共享建的网桥叫 bridge100、bridge101……，按前缀或网卡类型都会认错。
+    static func isThunderboltBridge(_ name: String) -> Bool { name == bridgeInterfaceName }
+
+    /// 连接涉及的网卡是否只有雷雳网桥。取不到网卡时列表为空，不放行。
+    /// 不能只看第一块：包从 A 网卡进来、发往 B 网卡的地址时，系统列出 [B, A]，第一块是地址所属的网卡。
+    static func isThunderboltBridge(only names: [String]) -> Bool {
+        !names.isEmpty && names.allSatisfy(isThunderboltBridge)
+    }
+
+    /// 监听和连接都必须指明网卡，所以没有默认值。
+    static func tcpParameters(requiredInterface: NWInterface) -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
@@ -18,15 +28,37 @@ enum AirNet {
         tcp.connectionTimeout = 3
         let params = NWParameters(tls: nil, tcp: tcp)
         params.serviceClass = .interactiveVideo
-        if let requiredInterface {
-            params.requiredInterface = requiredInterface
-        }
+        params.requiredInterface = requiredInterface
         return params
     }
 
-    /// 连接实际走的网卡（拿不到返回 nil）
-    static func interface(of connection: NWConnection) -> NWInterface? {
-        connection.currentPath?.availableInterfaces.first
+    /// 连接涉及的全部网卡（拿不到返回空）
+    static func interfaceNames(of connection: NWConnection) -> [String] {
+        connection.currentPath?.availableInterfaces.map(\.name) ?? []
+    }
+}
+
+/// 一块网卡此刻的序号和地址。系统按序号比对收到包的网卡，所以序号或地址变了，绑在上面的监听要重建。
+struct InterfaceLink: Equatable {
+    let interface: NWInterface
+    let addresses: [String]
+
+    /// 网卡不存在返回 nil。NWPathMonitor 不报告 bridge0，所以按名字直接取。
+    static func find(_ name: String) -> InterfaceLink? {
+        guard let interface = IPv6Address("fe80::1%\(name)")?.interface else { return nil }
+        var addresses: [String] = []
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: list, next: { $0?.pointee.ifa_next }) {
+            guard let entry = entry?.pointee, String(cString: entry.ifa_name) == name, let address = entry.ifa_addr,
+                  [AF_INET, AF_INET6].contains(Int32(address.pointee.sa_family)) else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count),
+                              nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            addresses.append(String(cString: host))
+        }
+        return InterfaceLink(interface: interface, addresses: addresses.sorted())
     }
 }
 

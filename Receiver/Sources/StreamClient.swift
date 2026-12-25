@@ -81,7 +81,7 @@ final class StreamClient {
         b.browseResultsChangedHandler = { [weak self] results, _ in self?.pick(from: results) }
         b.start(queue: queue)
         browser = b
-        state = .searching(hint: "正在寻找 Pro 上的 Lend Screen Sender…")
+        state = .searching(hint: "正在寻找 Pro 上的 Lend Screen Sender…\n一直找不到时，请检查雷雳线是否插好、两台 Mac 的「雷雳网桥」是否已连接。")
     }
 
     private func pick(from results: Set<NWBrowser.Result>) {
@@ -89,16 +89,11 @@ final class StreamClient {
         for r in results {
             Log.info("发现：\(r.endpoint) 网卡 \(r.interfaces.map(\.name))")
         }
-        let bridge = AirNet.bridgeInterfaceName
-        // 调试：-anyInterface YES 允许任意网卡（同一台机器上自测用）
-        if UserDefaults.standard.bool(forKey: "anyInterface"), let r = results.first {
-            connect(to: r.endpoint, via: nil)
-            return
-        }
-        guard let r = results.first(where: { $0.interfaces.contains { $0.name == bridge } }),
-              let iface = r.interfaces.first(where: { $0.name == bridge }) else {
+        guard let r = results.first(where: { $0.interfaces.contains { AirNet.isThunderboltBridge($0.name) } }),
+              let iface = r.interfaces.first(where: { AirNet.isThunderboltBridge($0.name) }) else {
+            // 只有还没限定监听网卡的旧版 Sender 会走到这里
             if !results.isEmpty {
-                state = .searching(hint: "只在 Wi‑Fi 上找到 Sender，雷雳网桥上没有。\n请检查雷雳线是否插好、两台 Mac 的「雷雳网桥」是否已连接。")
+                state = .searching(hint: "只在别的网卡上找到 Sender，雷雳网桥上没有。\n请检查雷雳线是否插好、两台 Mac 的「雷雳网桥」是否已连接。")
             }
             return
         }
@@ -107,8 +102,8 @@ final class StreamClient {
 
     // MARK: - 连接
 
-    private func connect(to endpoint: NWEndpoint, via iface: NWInterface?) {
-        let ifName = iface?.name ?? "任意网卡"
+    private func connect(to endpoint: NWEndpoint, via iface: NWInterface) {
+        let ifName = iface.name
         Log.info("连接 \(endpoint) 经由 \(ifName)")
         state = .connecting(ifName)
         // 首次硬件探测可能耗时，先完成再连接，避免错过 Sender 的 hello 时限。
@@ -119,11 +114,11 @@ final class StreamClient {
             guard let self, let c, c === self.connection else { return }
             switch s {
             case .ready:
-                let name = AirNet.interface(of: c)?.name ?? ifName
+                let name = AirNet.interfaceNames(of: c).first ?? ifName
                 Log.info("已连接，网卡 \(name)")
                 self.state = .connected(name)
                 self.resetStats()
-                let raw = name == AirNet.bridgeInterfaceName
+                let raw = AirNet.isThunderboltBridge(name)
                 self.startReading(c, raw: raw)
                 // 先报能力，发送端据此决定用不用 4:4:4
                 Log.info("本机硬件解码 HEVC 4:4:4：\(caps != 0 ? "支持" : "不支持")")
