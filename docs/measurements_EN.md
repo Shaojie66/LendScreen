@@ -6,7 +6,7 @@ All of these were measured with the version before the rename to Lend Screen.
 
 ## Default pixel transfer
 
-On December 12, 2026, an M4 Max MacBook Pro sent 2880×1864 NV12 frames to an M3 MacBook Air over Thunderbolt Bridge with iPad Sidecar and remote input enabled. In a 32-second color-change test after connection recovery, the Air averaged **57.8 fps** and **8.24 ms** from capture callback to display submission, excluding physical screen refresh. A separate run before recovery measured 44–48 fps. See the [three-display results and source checks](./raw-pixel-device-test.md).
+On December 12, 2026, an M4 Max MacBook Pro sent 2880×1864 NV12 frames to an M3 MacBook Air over Thunderbolt Bridge with iPad Sidecar and remote input enabled. In a 32-second color-change test after connection recovery, the Air averaged **57.8 fps** and **8.24 ms** from capture callback to display submission, excluding physical screen refresh. A separate run, after restarting Sender and before the recovery flow, measured 44–48 fps; Sidecar was connected and the picture was correct then too. The two runs had different conditions, so they do not show that reconnecting raises the frame rate. See the [three-display results and source checks](./raw-pixel-device-test.md).
 
 ## Earlier compressed video implementation
 

@@ -36,4 +36,4 @@ Presentation latency can still improve: direct Metal presentation was discussed 
 
 ## Development records
 
-In Chinese: Development records cover virtual display creation, Sidecar coexistence, cross-machine video, reconnection, and basic input forwarding. This is still an experimental implementation verified on the current hardware combination · [pixel transfer](./raw-pixel-device-test.md) · [cursor and partial updates](./overlay-device-test.md).
+In Chinese: [M0 environment](./M0-environment.md) · [M1 virtual display and Sidecar](./M1-virtual-display.md) · [M2 loopback](./M2-loopback.md) · [M3 cross-machine](./M3-cross-machine.md) · [M4 quality and reconnection](./M4-polish.md) · [M5 input](./M5-input.md) · [M6 coexistence with Screen Sharing](./M6-coexist.md) · [pixel transfer](./raw-pixel-device-test.md) · [cursor and partial updates](./overlay-device-test.md).

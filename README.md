@@ -17,7 +17,7 @@
 <p align="center">
   <img src="./docs/images/three-screens.zh.gif" width="640" alt="新 MacBook 在前面写代码，旧 MacBook 通过 Lend Screen 当有线副屏，iPad 用随航当另一块副屏，三块屏同时亮着">
   <br>
-  <sub>三维渲染示意，不是实机录屏。画面里的任务和进度也是示意。</sub>
+  <sub>三维渲染示意，不是实机录屏。画面里的任务和进度也是示意。实际连上后，旧 MacBook 自己的窗口会被全屏画面盖住，任务在后面继续跑。</sub>
 </p>
 
 下面把你平常工作的那台叫主力 Mac，把借出屏幕的那台叫副 Mac。连上以后，主力 Mac 会多出一块屏幕，窗口可以直接拖过去，软件和文件都还在主力 Mac 上。副 Mac 只负责把画面全屏显示出来，它自己的任务在后面照常跑。你也可以用副 Mac 的键盘和触控板操作这块屏。线拔掉约 3 秒后，这块屏会收起来，窗口回到主屏；重新插上会自动接回。
@@ -30,7 +30,7 @@
 
 | 需要什么 | 具体要求 |
 | --- | --- |
-| 两台 Mac | 两台都要是 Apple 芯片，Intel 的不行。系统至少 macOS 14.0。我只实测过一组：M4 Max MacBook Pro 当主力 Mac，15 英寸 M3 MacBook Air 当副 Mac。别的机型和系统版本没有验证 |
+| 两台 Mac | 两台都要是 Apple 芯片，Intel 的不行。工程最低支持 macOS 14.0，但没有在 14 上测过。我只实测过一组：M4 Max MacBook Pro 当主力 Mac，系统是 macOS 26.6.2 和 27.2.1；15 英寸 M3 MacBook Air 当副 Mac，有记录的系统是 macOS 26.3.1。别的机型和系统版本没有验证 |
 | 一根线 | 雷雳或 USB4 线，直接连两台 Mac。只能充电的 USB-C 线不行，走 Wi-Fi 也不行 |
 | 编译工具 | Xcode，以及用来生成 Xcode 工程的命令行工具 [XcodeGen](https://github.com/yonaskolb/XcodeGen)。只要主力 Mac 装，编译出两个 App，把其中的 Receiver 传给副 Mac |
 | 签名证书 | Xcode 里有 Apple Development 证书，并且知道自己的 Team ID，在哪里看写在快速开始第 2 步 |
@@ -47,7 +47,7 @@ iPad 不是必需的。只有两台 Mac，也能当两块屏用。
 
 - **改名后的版本还没在真机上连过。** 编译和测试都通过了，但还没有在两台 Mac 之间实际连接。这份文档里的实测，用的都是改名前的版本。
 - **用了 Apple 没有公开的接口。** 虚拟屏幕靠 `CGVirtualDisplay` 创建，macOS 更新后可能失效，也不会上架 App Store。
-- **传输没有加密，也不验证对方身份。** 画面和键鼠只走两台 Mac 之间的雷雳线，不走 Wi-Fi。请只在你信得过的两台机器之间用。
+- **传输没有加密，也不验证对方身份。** 自带的 Receiver 只通过雷雳网桥连接。Sender 会拒绝从 Wi-Fi 进来的连接，但不会拦有线网或 VPN 上的其他设备。请只在可信的网络里、信得过的两台机器之间用。
 - **只支持一台副 Mac。** 再连一台，会顶掉前一台。
 - **不传声音。** 只传画面和键鼠操作。
 - **分辨率固定。** 画面是 2880×1864 像素、60 Hz，按 15 英寸 MacBook Air 定的。副 Mac 的系统缩放如果不同，文字可能会略软。
@@ -62,7 +62,7 @@ iPad 不是必需的。只有两台 Mac，也能当两块屏用。
 
 ### 1. 准备工具（主力 Mac）
 
-装好 Xcode 和 XcodeGen，在 Xcode 的 Settings → Accounts 里登录，准备好 Apple Development 证书。然后在终端里运行：
+装好 Xcode 和 XcodeGen，在 Xcode 的 Settings → Accounts 里登录，点 Manage Certificates，没有 Apple Development 证书就加一张。然后在终端里运行：
 
 ```sh
 xcodebuild -version
@@ -97,7 +97,7 @@ xcodebuild -project LendScreen.xcodeproj -scheme Receiver -configuration Release
 
 ### 4. 放到两台 Mac 上
 
-在主力 Mac 上，把 `LendScreenSender.app` 拖进「应用程序」。以后别挪位置，登录时启动和系统权限都认这个地方。再用隔空投送把 `LendScreenReceiver.app` 发给副 Mac，在副 Mac 上也拖进「应用程序」。
+在主力 Mac 上，把 `LendScreenSender.app` 拖进「应用程序」。以后别挪位置，登录时启动和系统权限都认这个地方。再用隔空投送把 `LendScreenReceiver.app` 发给副 Mac，在副 Mac 上也拖进「应用程序」。以后更新，先退出旧版再覆盖，两台都一样。
 
 **应该看到**：两台 Mac 的「应用程序」里各有一个 App。
 
@@ -109,9 +109,9 @@ xcodebuild -project LendScreen.xcodeproj -scheme Receiver -configuration Release
 
 ### 6. 打开 Receiver，给权限（先副 Mac，再主力 Mac）
 
-在副 Mac 上打开 `LendScreenReceiver.app`，同样允许本地网络。它先是一个小窗口，会自己去找主力 Mac。
+在副 Mac 上打开 `LendScreenReceiver.app`，同样允许本地网络。它是隔空投送过来的，更容易被系统拦住，拦住时也到这台 Mac 的「系统设置 → 隐私与安全性」点「仍要打开」。它先是一个小窗口，会自己去找主力 Mac。
 
-第一次连接时，主力 Mac 还需要屏幕录制权限。在主力 Mac 的「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」里打开 Lend Screen Sender，然后退出并重新打开 Sender。想用副 Mac 的键盘和触控板，再到「辅助功能」里打开它。
+第一次连接时，主力 Mac 还需要屏幕录制权限。在主力 Mac 的「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」里打开 Lend Screen Sender，然后点控制面板底部的「退出」，再重新打开 Sender。想用副 Mac 的键盘和触控板，再到「隐私与安全性 → 辅助功能」里打开 Lend Screen Sender。
 
 **应该看到**：副 Mac 自动进入全屏，主力 Mac 的「系统设置 → 显示器」里多了一块叫 Lend Screen 的屏幕。
 
@@ -131,7 +131,7 @@ xcodebuild -project LendScreen.xcodeproj -scheme Receiver -configuration Release
 | 看帧率和延迟 | 在副 Mac 上按 `⌃⌥⌘S` |
 | 让彩色小字更清楚 | 在 Sender 控制面板的「高级与诊断」里打开「更清晰的彩色小字（4:4:4）」。默认关闭，打开后延迟和带宽会增加 |
 | 不让副 Mac 的键鼠控制主力 Mac | 关掉 Sender 控制面板里的「使用 Air 的键盘和触控板」，或 Receiver 菜单里的「用本机键盘和触控板操作 Pro」。两边默认都开 |
-| 登录后自动打开 | Sender 在控制面板里，Receiver 在菜单里，要分别打开。默认都关 |
+| 登录后自动打开 | Sender 控制面板里的「登录时启动」，和 Receiver 菜单里的「登录时自动打开」，要分别打开。默认都关 |
 
 要改 Receiver 菜单里的设置，先拔线，约 3 秒后它会退回小窗口，菜单就能用了。改完插回去，会自动恢复全屏。
 
@@ -142,17 +142,17 @@ xcodebuild -project LendScreen.xcodeproj -scheme Receiver -configuration Release
 | Receiver 一直在找 | 雷雳网桥有没有连上，线是不是雷雳或 USB4，两台 Mac 是不是都允许了本地网络。连着同一个 Wi-Fi 没有用 |
 | 连上了但没有画面 | 主力 Mac 有没有给 Sender 屏幕录制权限，给完有没有重新打开 |
 | 有画面，键鼠没反应 | 两边的键鼠开关，以及主力 Mac 的辅助功能权限 |
-| 文字发软 | 副 Mac 的显示缩放。只有彩色小字发软的话，试试 4:4:4 |
+| 文字发软 | 主力 Mac 的「显示器」里，Lend Screen 是不是 1440×932；再看副 Mac 的显示缩放。只有彩色小字发软的话，试试 4:4:4 |
 
 <a id="sidecar"></a>
 
 ### 随航画面不对时
 
-虚拟屏或随航重新连接以后，iPad 和副 Mac 可能显示同一块屏的内容。这时在 Sender 控制面板点「恢复显示连接…」，它会重连随航、重建虚拟屏，最后要你看一眼每块屏上的标记再确认。手动和自动重连在我的三屏组合上各通过了三轮故障恢复，其他情况还没有测完，见[恢复方案和验证记录](./docs/sidecar-stream-mismatch-plan.md)。
+虚拟屏或随航重新连接以后，iPad 和副 Mac 可能显示同一块屏的内容。这时在 Sender 控制面板点「恢复显示连接…」，勾选确认当前的屏幕，选一种方式，再点「开始恢复」。默认是手动，你按提示断开 iPad 随航，再重新连上；也可以选「自动重连 iPad（实验）」，由 Sender 来断开和重连。之后它会重建虚拟屏，你逐屏核对标记，没问题再确认。手动重连和由 Sender 来重连，在我的三屏组合上各通过了三轮故障恢复，其他情况还没有测完，见[恢复方案和验证记录](./docs/sidecar-stream-mismatch-plan.md)。
 
 ## 实测表现
 
-2026 年 12 月 12 日，我用改名前的版本，从 M4 Max MacBook Pro 传到 M3 MacBook Air，iPad 随航同时开着。32 秒的变色测试里，平均每秒收到 57.8 帧，从抓到画面到提交显示平均 8.24 毫秒，不含屏幕自己的刷新时间。同一天，恢复随航连接之前的另一次测试只有每秒 44–48 帧。测法和全部数据见[像素直传实测](./docs/raw-pixel-device-test.md)。
+2026 年 12 月 12 日，我用改名前的版本，从 M4 Max MacBook Pro 传到 M3 MacBook Air，iPad 随航同时开着。32 秒的变色测试里，平均每秒收到 57.8 帧，从抓到画面到提交显示平均 8.24 毫秒，不含屏幕自己的刷新时间。同一天的另一次测试只有每秒 44–48 帧，当时随航也在线、画面正常，是在重启 Sender 之后、走恢复流程之前测的。两次环境不同，不能据此认定重连能提高帧率。测法和全部数据见[像素直传实测](./docs/raw-pixel-device-test.md)。
 
 更早的压缩视频版本，在 2026 年 10 月 24 日用手机同时拍两块屏上的时钟，相差约 50 毫秒，误差约 ±16 毫秒，没有达到 33 毫秒以内的目标。见[跨机显示](./docs/M3-cross-machine.md)和[画质与拍照测量](./docs/M4-polish.md)。
 
