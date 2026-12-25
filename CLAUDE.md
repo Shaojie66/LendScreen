@@ -62,7 +62,7 @@
    - 压缩视频每帧加长度前缀：帧号、抓取时间戳、是否关键帧、数据长度，后面跟编码数据。关键帧前带上参数集（SPS/PPS/VPS）。
    - 发现机制：Bonjour（`_lendscreen._tcp`），**只走雷雳网桥接口**（`bridge0`，地址是 169.254.x.x），不走其他网卡。
    - **M3 实现**：Network.framework 的 `NWPathMonitor` 看不到 bridge0，不能按网卡类型筛选。做法是：Receiver 用 `NWBrowser` 找服务，只选 `result.interfaces` 里有 bridge0 的结果，并把这块 `NWInterface` 设为连接的 `requiredInterface`。
-   - **Sender 只接受雷雳网桥**：监听用 `requiredInterface` 限定，连接就绪后、读写数据前再核对全部网卡，取不到就拒绝；每秒核对网桥，消失、回来或变化时重建监听。判断只用 `AirNet.isThunderboltBridge`，不看网卡类型和前缀，也不只看第一块网卡。不能改用自己绑 `IP_BOUND_IF` 的套接字，原因见 `docs/M3-cross-machine.md`。由 `Tests/ListenerScopeTests.swift` 守着。
+   - **Sender 只接受雷雳网桥**：监听用 `requiredInterface` 限定，连接就绪后、读写数据前再核对全部网卡，取不到就拒绝；每秒核对网桥，消失、回来或变化时重建监听。判断只用 `AirNet.isThunderboltBridge`，不看网卡类型和前缀，也不只看第一块网卡。不能改用自己绑 `IP_BOUND_IF` 的套接字，原因见 `docs/M3-cross-machine.md`。Receiver 就绪后也用同一判断核对，不通过就断开。由 `Tests/ListenerScopeTests.swift` 守着。
    - 控制消息和帧头一样固定 32 字节（magic 区分），包括像素提交确认、请求关键帧、ping/pong（估算两机时钟差，算端到端延迟）。
    - 两个 App 都要 `NSBonjourServices` + `NSLocalNetworkUsageDescription`（macOS 15+ 本地网络权限），写在各自的 `Info.plist` 里。
 5. **菜单栏界面**：开始/停止、分辨率、码率，统计信息（fps、编码耗时、实际码率）。

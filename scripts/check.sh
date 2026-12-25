@@ -30,7 +30,7 @@ start recovery run_test recovery-tests Sender/Sources/RecoveryPolicy.swift Tests
 start control-panel run_test control-panel-tests "${ui[@]}" Tests/ControlPanelTests.swift
 start overlay run_test overlay-tests "${header[@]}" "${sender[@]}" Shared/*.swift Receiver/Sources/OverlayDisplay.swift Tests/OverlayTests.swift
 start raw-frame run_test raw-tests "${header[@]}" "${sender[@]}" Shared/*.swift Tests/RawFrameTests.swift
-start listener-scope run_test listener-scope-tests -D LISTENER_SCOPE_TESTS "${header[@]}" "${sender[@]}" "${shared[@]}" Tests/ListenerScopeTests.swift
+start listener-scope run_test listener-scope-tests -D LISTENER_SCOPE_TESTS "${header[@]}" "${sender[@]}" "${shared[@]}" Receiver/Sources/StreamClient.swift Tests/ListenerScopeTests.swift
 
 failed=0
 for i in "${!names[@]}"; do

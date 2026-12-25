@@ -1,8 +1,8 @@
 import Foundation
 import Network
 
-/// 守住「Sender 只接受从雷雳网桥进来的连接」。
-/// 用真的 StreamServer 和真的套接字，把允许的网卡换成 lo0；只连本机地址，用单独的服务名，不广播正式服务。
+/// 守住「两端都只用雷雳网桥」：Sender 不接受、Receiver 不使用涉及别的网卡的连接。
+/// 用真的 StreamServer、StreamClient 和真的套接字，把允许的网卡换成 lo0；只连本机地址，用单独的服务名，不广播正式服务。
 /// 不创建显示器、不抓屏、不注入输入。
 @main
 @MainActor
@@ -22,7 +22,8 @@ enum ListenerScopeTests {
         async let displaced: Void = testRejectedDoesNotDisplaceReceiver()
         async let follows: Void = testListenerFollowsLink()
         async let advertises: Void = testAdvertisesOnlyOnLink()
-        _ = await (dropped, displaced, follows, advertises)
+        async let receiver: Void = testReceiverLeavesUntrustedConnection()
+        _ = await (dropped, displaced, follows, advertises, receiver)
         guard failures == 0 else { print("监听范围测试失败 \(failures)/\(checks)"); exit(1) }
         print("监听范围测试通过，共 \(checks) 项")
     }
@@ -129,6 +130,46 @@ enum ListenerScopeTests {
         expect(h.server.hasPeer && c.received.count == ControlMessage.size, "新接收端应可用")
         [a, b, c].forEach { $0.close() }
         h.server.stop()
+    }
+
+    // MARK: - Receiver 就绪后也核对
+
+    /// 冒充 Sender 的监听口放在 lo0，Receiver 用正式规则时应断开，一个字节都不发。
+    static func testReceiverLeavesUntrustedConnection() async {
+        let lo0 = InterfaceLink.find("lo0")!.interface
+        for trusted in [false, true] {
+            let got = Flag(Data()), arrived = Flag(false), wasConnected = Flag(false)
+            guard let sender = try? NWListener(using: AirNet.tcpParameters(requiredInterface: lo0)) else {
+                return expect(false, "测试监听没有起来")
+            }
+            sender.newConnectionHandler = { c in
+                arrived.value = true
+                c.start(queue: .global())
+                c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, _, _ in
+                    if let data { got.update { $0.append(data) } }
+                }
+            }
+            sender.start(queue: .global())
+            for _ in 0..<40 where (sender.port?.rawValue ?? 0) == 0 { await sleep(0.1) }
+            guard let port = sender.port, port.rawValue != 0 else { return expect(false, "测试监听没有端口") }
+
+            let client = StreamClient()
+            client.onState = { if case .connected = $0 { wasConnected.value = true } }
+            client.connectForTest(to: .hostPort(host: "127.0.0.1", port: port), via: lo0,
+                                  accepts: trusted ? { $0 == ["lo0"] } : nil)
+            for _ in 0..<40 where !arrived.value { await sleep(0.1) }
+            for _ in 0..<40 where trusted && got.value.isEmpty { await sleep(0.1) }
+            client.sendInput(InputEvent(kind: .keyDown))
+            await sleep(0.5)
+            expect(arrived.value, "Receiver 应发起过连接")
+            if trusted {
+                expect(wasConnected.value && !got.value.isEmpty, "可信网卡上应进入已连接并发出能力")
+            } else {
+                expect(!wasConnected.value, "不可信网卡上不应进入已连接，否则会全屏并转发键鼠")
+                expect(got.value.isEmpty, "不可信网卡上不应发出任何数据")
+            }
+            sender.cancel()
+        }
     }
 
     // MARK: - 网桥消失、出现、换序号

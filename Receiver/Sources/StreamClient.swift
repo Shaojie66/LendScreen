@@ -59,6 +59,18 @@ final class StreamClient {
         }
     }
 
+    /// 连接就绪后放行谁。正式版只有默认值这一种，没有任何运行时入口能换掉它。
+    private var accepts: ([String]) -> Bool = AirNet.isThunderboltBridge(only:)
+
+    #if LISTENER_SCOPE_TESTS   // 只在 scripts/check.sh 编译测试时定义，两个 App 的工程里没有
+    func connectForTest(to endpoint: NWEndpoint, via iface: NWInterface, accepts: (([String]) -> Bool)? = nil) {
+        queue.async { [self] in
+            if let accepts { self.accepts = accepts }
+            connect(to: endpoint, via: iface)
+        }
+    }
+    #endif
+
     init() {
         decoder.onDecoded = { [weak self] out in self?.handleDecoded(out) }
         decoder.onNeedKeyframe = { [weak self] in
@@ -103,9 +115,8 @@ final class StreamClient {
     // MARK: - 连接
 
     private func connect(to endpoint: NWEndpoint, via iface: NWInterface) {
-        let ifName = iface.name
-        Log.info("连接 \(endpoint) 经由 \(ifName)")
-        state = .connecting(ifName)
+        Log.info("连接 \(endpoint) 经由 \(iface.name)")
+        state = .connecting(iface.name)
         // 首次硬件探测可能耗时，先完成再连接，避免错过 Sender 的 hello 时限。
         let caps = VideoDecoder.supportsHEVC444 ? ControlMessage.Capability.hevc444 : 0
         let c = NWConnection(to: endpoint, using: AirNet.tcpParameters(requiredInterface: iface))
@@ -114,15 +125,20 @@ final class StreamClient {
             guard let self, let c, c === self.connection else { return }
             switch s {
             case .ready:
-                let name = AirNet.interfaceNames(of: c).first ?? ifName
+                // 核对通过之前不进已连接状态，也不读不写，否则会全屏并把键鼠发给对方
+                let names = AirNet.interfaceNames(of: c)
+                guard self.accepts(names), let name = names.first else {
+                    Log.info("断开经由 \(names.isEmpty ? "未知网卡" : names.joined(separator: "、")) 的连接，只使用雷雳网桥")
+                    self.disconnected(c)
+                    return
+                }
                 Log.info("已连接，网卡 \(name)")
                 self.state = .connected(name)
                 self.resetStats()
-                let raw = AirNet.isThunderboltBridge(name)
-                self.startReading(c, raw: raw)
+                self.startReading(c)
                 // 先报能力，发送端据此决定用不用 4:4:4
                 Log.info("本机硬件解码 HEVC 4:4:4：\(caps != 0 ? "支持" : "不支持")")
-                c.send(content: ControlMessage(kind: .hello, a: caps | ControlMessage.Capability.overlays | (raw ? ControlMessage.Capability.rawNV12 : 0)).encoded(), completion: .contentProcessed { _ in })
+                c.send(content: ControlMessage(kind: .hello, a: caps | ControlMessage.Capability.overlays | ControlMessage.Capability.rawNV12).encoded(), completion: .contentProcessed { _ in })
                 self.startPing(c)
                 self.requestKeyframe()
             case .failed(let e):
@@ -172,8 +188,8 @@ final class StreamClient {
         }
     }
 
-    private func startReading(_ c: NWConnection, raw: Bool) {
-        let r = MessageReader(connection: c, acceptsRaw: raw, onMessage: { [weak self] msg in
+    private func startReading(_ c: NWConnection) {
+        let r = MessageReader(connection: c, acceptsRaw: true, onMessage: { [weak self] msg in
             guard let self, self.connection === c else { return }
             switch msg {
             case .raw(let h, let data):
