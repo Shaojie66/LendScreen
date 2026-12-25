@@ -139,7 +139,7 @@
 LendScreen/
 ├── CLAUDE.md          项目说明（本文件）
 ├── README.md          对外介绍
-├── docs/              里程碑报告（已脱敏）
+├── docs/              里程碑报告（已脱敏）、工作原理；README 用的图在 docs/images/
 ├── project.yml        xcodegen 工程定义（生成的 .xcodeproj 不提交）
 ├── Config/            xcconfig；Local.xcconfig 不提交
 ├── Shared/            协议定义（两个 App 共用，M2 起）

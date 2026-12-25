@@ -4,44 +4,74 @@
 
 # Lend Screen
 
-**把另一台 Mac 变成有线扩展屏，同时保留 iPad 随航。**
+**用一根雷雳线，把另一台 Mac 的屏幕变成这台 Mac 的扩展屏，iPad 随航可以同时开着。**
 
-有同样的双 Mac 需求，可以 [点个 Star 收藏](https://github.com/Shaojie66/LendScreen)，方便以后回来。
-
-[![Stars](https://img.shields.io/github/stars/Shaojie66/LendScreen?style=flat)](https://github.com/Shaojie66/LendScreen)
 [![Platform](https://img.shields.io/badge/platform-macOS-blue?style=flat)](./project.yml)
-[![Swift](https://img.shields.io/badge/Swift-5.0-orange?style=flat)](./project.yml)
-[![Status](https://img.shields.io/badge/status-experimental-yellow?style=flat)](#status)
+[![Status](https://img.shields.io/badge/status-experimental-yellow?style=flat)](#limits)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat)](./LICENSE)
 
-主力 Mac 运行应用，另一台 Mac 只负责显示。窗口可以从主屏拖到副 Mac，文件和应用仍留在主力 Mac 上；接上 iPad 随航后，就是三屏工作区。
+我换了新 MacBook，旧的那台还要继续处理任务，它的屏幕我却用不上。我平常工作，一块屏幕又不够。iPad 可以用随航当副屏，但随航没法同时带两台设备；换成用隔空播放去连旧 Mac，在我的设备上，它一连上，随航就断开。所以我写了这个软件。
 
-这个项目源于一次实际限制：在作者的设备上，AirPlay to Mac 一连上，iPad 随航就会断开。Lend Screen 通过虚拟显示器和雷雳网桥传画面，已在 MacBook Pro + MacBook Air + iPad 上验证三屏共存。见 [跨机实测](./docs/M3-cross-machine.md)。
+要用它，你得有两台 Apple 芯片的 Mac、一根雷雳或 USB4 线，还要会用 Xcode 自己编译和签名。现在没有安装包。项目最近改过名字，改名后的版本还没有在两台真机上连过，下面写的效果来自改名前的版本。
 
-- **扩展桌面**：主力 Mac 创建独立虚拟屏，副 Mac 全屏显示这块屏幕。
-- **文字与画质**：默认 2880×1864 像素、1440×932 点 HiDPI、60 Hz；可选 4:4:4 色度，改善彩色小字，代价是更高码率和延迟。
-- **连接自动管理**：接收端连上后自动建屏、推流；断开约 3 秒后移除虚拟屏，让窗口回到主屏；恢复连接后自动重建。
-- **副机键鼠可用**：可用副 Mac 的键盘和触控板操作虚拟屏内的应用，需在主力 Mac 授予辅助功能权限。
-- **原生控制面板**：首屏显示连接与输入状态，高级诊断按需展开；恢复时显示当前步骤和画面确认，支持系统浅深色。
+<p align="center">
+  <img src="./docs/images/three-screens.zh.gif" width="640" alt="新 MacBook 在前面写代码，旧 MacBook 通过 Lend Screen 当有线副屏，iPad 用随航当另一块副屏，三块屏同时亮着">
+  <br>
+  <sub>三维渲染示意，不是实机录屏。画面里的任务和进度也是示意。</sub>
+</p>
 
-想直接试用，跳到 [快速开始](#quick-start)。
+下面把你平常工作的那台叫主力 Mac，把借出屏幕的那台叫副 Mac。连上以后，主力 Mac 会多出一块屏幕，窗口可以直接拖过去，软件和文件都还在主力 Mac 上。副 Mac 只负责把画面全屏显示出来，它自己的任务在后面照常跑。你也可以用副 Mac 的键盘和触控板操作这块屏。线拔掉约 3 秒后，这块屏会收起来，窗口回到主屏；重新插上会自动接回。
 
-> 实验性项目，使用未公开的 `CGVirtualDisplay` API，不面向 App Store 发布。macOS 更新可能影响可用性；目前需自行构建和签名。
+<a id="fit"></a>
+
+## 适合你吗
+
+下面四样都有，再往下看。缺一样，现在就用不了。
+
+| 需要什么 | 具体要求 |
+| --- | --- |
+| 两台 Mac | 两台都要是 Apple 芯片，Intel 的不行。系统至少 macOS 14.0。我只实测过一组：M4 Max MacBook Pro 当主力 Mac，15 英寸 M3 MacBook Air 当副 Mac。别的机型和系统版本没有验证 |
+| 一根线 | 雷雳或 USB4 线，直接连两台 Mac。只能充电的 USB-C 线不行，走 Wi-Fi 也不行 |
+| 编译工具 | Xcode，以及用来生成 Xcode 工程的命令行工具 [XcodeGen](https://github.com/yonaskolb/XcodeGen)。只要主力 Mac 装，编译出两个 App，把其中的 Receiver 传给副 Mac |
+| 签名证书 | Xcode 里有 Apple Development 证书，并且知道自己的 Team ID，在哪里看写在快速开始第 2 步 |
+
+iPad 不是必需的。只有两台 Mac，也能当两块屏用。
+
+四样都有的话，第一步是在主力 Mac 上装好 Xcode 和 XcodeGen，从[快速开始](#quick-start)照着做。
+
+<a id="limits"></a>
+
+## 用之前要知道的限制
+
+这是一个实验性项目，我按自己的设备做的，下面这些现在都还是这样：
+
+- **改名后的版本还没在真机上连过。** 编译和测试都通过了，但还没有在两台 Mac 之间实际连接。这份文档里的实测，用的都是改名前的版本。
+- **用了 Apple 没有公开的接口。** 虚拟屏幕靠 `CGVirtualDisplay` 创建，macOS 更新后可能失效，也不会上架 App Store。
+- **传输没有加密，也不验证对方身份。** 画面和键鼠只走两台 Mac 之间的雷雳线，不走 Wi-Fi。请只在你信得过的两台机器之间用。
+- **只支持一台副 Mac。** 再连一台，会顶掉前一台。
+- **不传声音。** 只传画面和键鼠操作。
+- **分辨率固定。** 画面是 2880×1864 像素、60 Hz，按 15 英寸 MacBook Air 定的。副 Mac 的系统缩放如果不同，文字可能会略软。
+- **键鼠有范围。** `⌘Tab`、`⌘Space` 这类系统快捷键会先被副 Mac 自己处理，缩放、旋转和三指手势不转发，触控板也移不到主力 Mac 的其他屏幕上。
+- **随航重连后可能显示错画面。** 软件里有恢复流程，但没有根治，见[随航画面不对时](#sidecar)。
 
 <a id="quick-start"></a>
 
 ## 快速开始
 
-### 准备
+软件分两个：Sender 装在主力 Mac 上，负责发画面；Receiver 装在副 Mac 上，负责显示。如果你用过改名前的版本，请先看[换机说明](./docs/rename-to-lend-screen.md)，两台要一起换。
 
-- 两台 Apple 芯片 Mac，以及一根支持雷雳网桥的雷雳 / USB4 线；仅能充电的 USB-C 线不够。
-- 构建机安装 Xcode、[XcodeGen](https://github.com/yonaskolb/XcodeGen)，并在 Xcode 中准备好 Apple Development 签名证书。
-- [工程部署目标](./project.yml) 为 macOS 14.0；这不代表已在所有后续系统版本上实测。当前验证组合为 M4 Max MacBook Pro → 15 英寸 M3 MacBook Air，发送端系统和工具版本见 [环境记录](./docs/M0-environment.md)。
-- 使用可信的直连环境：当前传输使用 TCP，未启用 TLS 或配对认证；默认 Receiver 只连接 `bridge0` 上发现的服务，不提供常规 Wi-Fi 连接模式。
+### 1. 准备工具（主力 Mac）
 
-### 1. 获取源码并配置签名
+装好 Xcode 和 XcodeGen，在 Xcode 的 Settings → Accounts 里登录，准备好 Apple Development 证书。然后在终端里运行：
 
-已有仓库可跳过克隆；以下构建命令都在仓库根目录执行。
+```sh
+xcodebuild -version
+xcodegen --version
+```
+
+**应该看到**：两条命令都打印出版本号。
+
+### 2. 下载源码，填 Team ID（主力 Mac）
 
 ```sh
 git clone https://github.com/Shaojie66/LendScreen.git
@@ -49,9 +79,13 @@ cd LendScreen
 cp -n Config/Local.xcconfig.example Config/Local.xcconfig
 ```
 
-在本机编辑 `Config/Local.xcconfig`，把 `YOUR_TEAM_ID` 换成自己的 Team ID。该文件已被忽略，不要提交证书或个人签名信息；`cp -n` 会保留已有配置。
+打开 `Config/Local.xcconfig`，把 `YOUR_TEAM_ID` 换成你自己的 Team ID。它是钥匙串里那张 Apple Development 证书的“组织单位”。这个文件不会被 git 提交。
 
-### 2. 构建两个 App
+**应该看到**：`Config/Local.xcconfig` 里的 `DEVELOPMENT_TEAM` 后面是你的 Team ID。
+
+### 3. 编译两个 App（主力 Mac）
+
+还在刚才的 `LendScreen` 目录里：
 
 ```sh
 xcodegen generate
@@ -59,116 +93,74 @@ xcodebuild -project LendScreen.xcodeproj -scheme Sender -configuration Release -
 xcodebuild -project LendScreen.xcodeproj -scheme Receiver -configuration Release -derivedDataPath build build
 ```
 
-构建产物位于 `build/Build/Products/Release/`：
+**应该看到**：后两条命令都以 `** BUILD SUCCEEDED **` 结尾，`build/Build/Products/Release/` 里有 `LendScreenSender.app` 和 `LendScreenReceiver.app`。
 
-| App | 放在哪台 Mac | 用途 |
-| --- | --- | --- |
-| `LendScreenSender.app` | 主力 Mac 的「应用程序」 | 创建虚拟屏、抓屏、发送像素或压缩视频 |
-| `LendScreenReceiver.app` | 副 Mac 的「应用程序」 | 接收画面、全屏显示和转发键鼠 |
+### 4. 放到两台 Mac 上
 
-Receiver 可通过隔空投送拷到副 Mac。更新 App 时先退出旧版，再覆盖；从改名前的版本换过来，两台要一起换，见[换机说明](./docs/rename-to-lend-screen.md)。Sender 保持安装在 `/Applications/LendScreenSender.app`，避免登录项和权限因位置变化受到影响。
+在主力 Mac 上，把 `LendScreenSender.app` 拖进「应用程序」。以后别挪位置，登录时启动和系统权限都认这个地方。再用隔空投送把 `LendScreenReceiver.app` 发给副 Mac，在副 Mac 上也拖进「应用程序」。
 
-### 3. 首次打开并授权
+**应该看到**：两台 Mac 的「应用程序」里各有一个 App。
 
-分别打开两台 Mac 上的 App。若系统拦截你自行构建的 App，在「系统设置 → 隐私与安全性」中检查提示，选择「仍要打开」。
+### 5. 接线，打开 Sender（主力 Mac）
 
-| 权限 | 授予位置 | 何时需要 |
-| --- | --- | --- |
-| 屏幕录制 / 屏幕与系统音频录制 | 主力 Mac → 隐私与安全性 → Lend Screen Sender | 抓取虚拟屏画面；授权后重新打开 Sender |
-| 本地网络 | 两台 Mac 的系统提示或隐私与安全性设置 | 发现与连接对方 |
-| 辅助功能 | 主力 Mac → 隐私与安全性 → Lend Screen Sender | 想用副 Mac 的键盘和触控板时 |
+用线把两台 Mac 连起来，在「系统设置 → 网络」里确认雷雳网桥已经连接。然后打开 `LendScreenSender.app`。如果系统拦住它，去「系统设置 → 隐私与安全性」点「仍要打开」。系统问能不能访问本地网络时，选允许。
 
-### 4. 连接并拖入一个窗口
+**应该看到**：菜单栏多了一个两块屏幕的图标，控制面板上写着「等待 Air 连接」。界面里的 Air 指副 Mac，Pro 指主力 Mac。
 
-用线连接两台 Mac，确认「系统设置 → 网络」中的雷雳网桥已建立。Sender 启动后先等待连接；Receiver 自动发现对方，连上后进入全屏，Sender 同时创建名为 **Lend Screen** 的虚拟屏。
+### 6. 打开 Receiver，给权限（先副 Mac，再主力 Mac）
 
-在主力 Mac 的「系统设置 → 显示器」里调整 Lend Screen 的排列，把一个窗口拖过去。**副 Mac 能显示并操作这个窗口，就是首次连接成功。** 需要三屏时再连接 iPad 随航。
+在副 Mac 上打开 `LendScreenReceiver.app`，同样允许本地网络。它先是一个小窗口，会自己去找主力 Mac。
+
+第一次连接时，主力 Mac 还需要屏幕录制权限。在主力 Mac 的「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」里打开 Lend Screen Sender，然后退出并重新打开 Sender。想用副 Mac 的键盘和触控板，再到「辅助功能」里打开它。
+
+**应该看到**：副 Mac 自动进入全屏，主力 Mac 的「系统设置 → 显示器」里多了一块叫 Lend Screen 的屏幕。
+
+### 7. 拖一个窗口过去（主力 Mac）
+
+在「系统设置 → 显示器」里，把 Lend Screen 摆到和桌上一致的位置，再把一个窗口往那边拖。
+
+**应该看到**：窗口出现在副 Mac 上，而且能操作。到这里就连好了。要三块屏，再接上 iPad 随航。
 
 <a id="usage"></a>
 
 ## 日常使用
 
-| 操作 | 入口或行为 |
+| 想做什么 | 怎么做 |
 | --- | --- |
-| 查看帧率、码率和管线延迟 | Receiver 按 `⌃⌥⌘S`，即 Control + Option + Command + S |
-| 退出 Receiver | `⌃⌥⌘Q` |
-| 改善彩色代码小字 | Sender 控制面板勾选「4:4:4 色度」；默认关闭，接收端不支持时回退 4:2:0 |
-| 关闭副机键鼠转发 | Sender 控制面板或 Receiver App 菜单；两端开关默认均开启 |
-| 登录时自动打开 | Sender 控制面板、Receiver App 菜单分别设置；默认关闭 |
-| 拔线或退出 Receiver | 默认约 3 秒后移除虚拟屏，Receiver 退回普通窗口；连回后自动恢复 |
+| 退出 Receiver | 在副 Mac 上按 `⌃⌥⌘Q`（Control + Option + Command + Q） |
+| 看帧率和延迟 | 在副 Mac 上按 `⌃⌥⌘S` |
+| 让彩色小字更清楚 | 在 Sender 控制面板的「高级与诊断」里打开「更清晰的彩色小字（4:4:4）」。默认关闭，打开后延迟和带宽会增加 |
+| 不让副 Mac 的键鼠控制主力 Mac | 关掉 Sender 控制面板里的「使用 Air 的键盘和触控板」，或 Receiver 菜单里的「用本机键盘和触控板操作 Pro」。两边默认都开 |
+| 登录后自动打开 | Sender 在控制面板里，Receiver 在菜单里，要分别打开。默认都关 |
 
-Receiver 等待连接时会保留普通窗口，便于看见系统权限提示。需要修改 Receiver 菜单设置时，可先断开线缆，等待退回普通窗口；重新连接后自动恢复全屏。
+要改 Receiver 菜单里的设置，先拔线，约 3 秒后它会退回小窗口，菜单就能用了。改完插回去，会自动恢复全屏。
+
+### 连不上时先看这里
+
+| 现象 | 先检查 |
+| --- | --- |
+| Receiver 一直在找 | 雷雳网桥有没有连上，线是不是雷雳或 USB4，两台 Mac 是不是都允许了本地网络。连着同一个 Wi-Fi 没有用 |
+| 连上了但没有画面 | 主力 Mac 有没有给 Sender 屏幕录制权限，给完有没有重新打开 |
+| 有画面，键鼠没反应 | 两边的键鼠开关，以及主力 Mac 的辅助功能权限 |
+| 文字发软 | 副 Mac 的显示缩放。只有彩色小字发软的话，试试 4:4:4 |
+
+<a id="sidecar"></a>
+
+### 随航画面不对时
+
+虚拟屏或随航重新连接以后，iPad 和副 Mac 可能显示同一块屏的内容。这时在 Sender 控制面板点「恢复显示连接…」，它会重连随航、重建虚拟屏，最后要你看一眼每块屏上的标记再确认。手动和自动重连在我的三屏组合上各通过了三轮故障恢复，其他情况还没有测完，见[恢复方案和验证记录](./docs/sidecar-stream-mismatch-plan.md)。
 
 ## 实测表现
 
-### 默认像素直传
+2026 年 12 月 12 日，我用改名前的版本，从 M4 Max MacBook Pro 传到 M3 MacBook Air，iPad 随航同时开着。32 秒的变色测试里，平均每秒收到 57.8 帧，从抓到画面到提交显示平均 8.24 毫秒，不含屏幕自己的刷新时间。同一天，恢复随航连接之前的另一次测试只有每秒 44–48 帧。测法和全部数据见[像素直传实测](./docs/raw-pixel-device-test.md)。
 
-2026 年 12 月 12 日，M4 Max MacBook Pro 通过雷雳网桥向 M3 MacBook Air 直传 2880×1864 的 NV12 画面。iPad 随航和远程输入均已开启。在恢复连接后的 32 秒变色测试中，Air 平均收到 **57.8 fps**，从抓屏回调到提交显示平均 **8.24 ms**，不含屏幕实际刷新。恢复前另一次测试只测得 44–48 fps。详见[三屏实测与画面错配核验](./docs/raw-pixel-device-test.md)。
-
-### 旧版压缩视频
-
-以下为 **2026-10-24** 的开发记录，测试组合是 M4 Max MacBook Pro → M3 MacBook Air，经雷雳网桥传输，画面为 2880×1864、默认 4:2:0，并包含一个持续刷新的时钟。它们是这组设备的观测值。
-
-| 指标 | 记录值 | 测量范围 |
-| --- | --- | --- |
-| 接收帧率 | 约 58 fps | Receiver 浮层读数；静止画面不会持续产生新帧 |
-| 实际码率 | 25.9 Mbps | 当时测试画面，随内容变化 |
-| 解码耗时 | 2.6 ms | Receiver 解码阶段 |
-| 抓屏 → 解码完成 | 14.6 ms，最大 16.0 ms | 两机 ping/pong 估算时钟差后的管线读数，不含接收端屏幕合成和刷新 |
-| 两屏可见时钟差 | 约 50 ms | 单张手机照片，包含显示环节；估计误差约 ±16 ms |
-
-数据来源：[跨机显示](./docs/M3-cross-machine.md)、[画质与拍照测量](./docs/M4-polish.md)。**14.6 ms 不能当作完整的屏幕显示延迟；拍照记录约 50 ms，尚未达到 ≤33 ms 的目标。**
-
-4:4:4 在本机回环对比中改善了彩色小字，但编码、解码和带宽成本都更高；M3 接收端已验证可用。它默认关闭，完整实验条件见 [M4 记录](./docs/M4-polish.md)。
+更早的压缩视频版本，在 2026 年 10 月 24 日用手机同时拍两块屏上的时钟，相差约 50 毫秒，误差约 ±16 毫秒，没有达到 33 毫秒以内的目标。见[跨机显示](./docs/M3-cross-machine.md)和[画质与拍照测量](./docs/M4-polish.md)。
 
 ## 工作原理
 
-```mermaid
-flowchart LR
-    V["Sender: CGVirtualDisplay"] --> C["ScreenCaptureKit"]
-    C --> N["NV12"] --> T
-    C --> E["VideoToolbox encoder"]
-    E --> T["TCP over Thunderbolt Bridge"]
-    C --> P["Small cumulative patch"] --> T
-    V --> M["Cursor image / position"] --> T
-    T --> O["Receiver overlay layers"]
-    T --> D["Receiver: VideoToolbox decoder"]
-    D --> L["AVSampleBufferDisplayLayer"]
-    T --> B["NV12 pixel buffer"] --> L
-    R["Receiver keyboard / trackpad"] -. "Input events over TCP" .-> I["Sender: CGEvent"]
-    I -.-> V
-```
+Sender 在主力 Mac 上创建一块虚拟屏幕，抓取它的画面，通过雷雳网桥发给 Receiver。默认直接传像素，不压缩；只有光标动了，或者画面只变了一小块，就只传那一部分。副 Mac 的键鼠操作沿同一条连接传回来。流程图、各种情况下怎么传和全部开发记录见[工作原理](./docs/how-it-works.md)。
 
-两端协商支持后，Sender 可单独发送光标形状和位置。光标移出虚拟屏时，Receiver 隐藏图层。启动时取不到系统光标则继续随视频抓取。自上次完整画面以来，变化区域的外接矩形不超过 32,768 像素时，Sender 可以只发送这块区域的 RGBA 像素。若 LZ4 无损压缩能缩小数据包，就发送压缩结果。Receiver 按底帧编号叠加。未协商成功、变化信息缺失、范围过大或需要关键帧时发送完整画面。局部更新仍可能比压缩视频更占带宽。[双机实测](./docs/overlay-device-test.md)中，静态背景上的小块动画绕过了整帧编码，大块动画的编码耗时在新旧版本中都出现波动。
-
-两端通过雷雳网桥协商成功后，默认的 2880×1864、4:2:0 完整画面直接传输 NV12 像素。每秒 60 帧约需 3.87 Gbit/s。Receiver 提交显示后确认帧号，Sender 等待期间只保留最新一张待发画面。统计中的“提交显示”不包含屏幕刷新。详见[像素直传实测](./docs/raw-pixel-device-test.md)。
-
-Bonjour 负责发现服务；Receiver 将连接绑定到 `bridge0`，避免同网段路由把流量带到 Wi-Fi。4:4:4 和未协商直传的连接使用硬件视频编解码，积压时丢帧并请求关键帧，减少排队。输入事件沿同一连接返回 Sender，再由 `CGEvent` 注入。
-
-源码入口：[Sender](./Sender/Sources/)、[Receiver](./Receiver/Sources/)、[共享协议与显示模块](./Shared/)。编码器取舍与本机回环数据见 [M2 报告](./docs/M2-loopback.md)。
-
-<a id="status"></a>
-
-## 当前状态与限制
-
-虚拟屏、随航共存、跨机显示、断线重连和基础键鼠转发已有验证记录。项目仍是针对当前设备组合验证的实验实现。
-
-- **分辨率目前固定**：默认针对 15 英寸 MacBook Air；没有任意机型、自适应分辨率的验证。接收端系统缩放可能引入二次缩放，影响清晰度。
-- **输入转发有范围**：`⌘Tab`、`⌘Space` 等系统快捷键会先被副 Mac 处理；缩放、旋转和三指手势不转发。副机触控板只能在 Lend Screen 区域内操作，不能跨到主机其他屏幕。见 [输入转发记录](./docs/M5-input.md)。
-- **单接收端**：同一时间只服务一个 Receiver，新连接会替换旧连接。
-- **无音频传输**：当前只传画面和键鼠事件。
-- **延迟仍有优化空间**：Metal 直接呈现已讨论，但当前暂缓，尚未实现。
-- **私有 API 兼容性有限**：系统升级后需重新验证，不保证所有 Mac 或 macOS 版本可用。
-- **随航可能出现画面错配**：虚拟屏和随航重连后，系统可能报告独立桌面，实际画面却来自另一块屏。Sender 提供手动和自动随航重连流程；两者已在当前三屏组合各通过三轮同进程故障恢复验证（2026-10-25 至 2026-10-26）。另有默认关闭的“自动恢复随航连接”开关，用于在已绑定目标重新上线时自动启动完整恢复，该事件路径已于 2026-10-26 通过首轮设备验证，未出现自身重连循环。期间禁用远程输入，恢复后逐屏目视核对动态标记，再直接点「画面正确，恢复输入」。仅恢复 Lend Screen 时只核对 Mac 和 Air。Air 重连或换流时，面板会提示重新核对。过期的确认不会生效，面板会提示你。新版单次确认尚待设备验证。仅重建 Lend Screen 的实验路径在错配场景中已出现失败；并未根治系统错配，重连、取消和休眠唤醒的其他场景仍待实测，见[恢复实验方案](./docs/sidecar-stream-mismatch-plan.md)。
-
-### 连不上时先检查
-
-1. **Receiver 一直搜索**：确认雷雳网桥已建立、线材支持，并已允许两端的本地网络访问；仅同一 Wi-Fi 不够。
-2. **连接后没有画面**：检查 Sender 的屏幕录制权限，授权后退出并重新打开。
-3. **画面正常，键鼠无效**：检查两端的转发开关，以及 Sender 的辅助功能权限。
-4. **画面文字偏软**：核对主机虚拟屏的 HiDPI 模式和副机缩放设置；彩色小字可尝试 4:4:4，并观察延迟变化。
-
-更多开发证据：[M0 环境](./docs/M0-environment.md) · [M1 虚拟屏与随航](./docs/M1-virtual-display.md) · [M2 本机回环](./docs/M2-loopback.md) · [M3 跨机](./docs/M3-cross-machine.md) · [M4 画质与重连](./docs/M4-polish.md) · [M5 键鼠](./docs/M5-input.md) · [M6 与屏幕共享共存](./docs/M6-coexist.md)。
+想改代码，从 [Sender](./Sender/Sources/)、[Receiver](./Receiver/Sources/) 和两边共用的 [Shared](./Shared/) 看起。
 
 ## 许可与致谢
 
@@ -178,4 +170,4 @@ Bonjour 负责发现服务；Receiver 将连接绑定到 `bridge0`，避免同�
 
 Lend Screen 是独立的开源项目，与 Apple 无关联，未获其授权或认可。Mac、MacBook、iPad、AirPlay、Sidecar 是 Apple Inc. 的商标。
 
-如果 Lend Screen 帮你用上了另一台 Mac 的屏幕，欢迎 [Star 收藏](https://github.com/Shaojie66/LendScreen)。复现问题或有改进建议，可提交 [Issue](https://github.com/Shaojie66/LendScreen/issues)，附上机型、系统版本、现象和脱敏后的统计信息。
+遇到问题或有建议，可以提 [Issue](https://github.com/Shaojie66/LendScreen/issues)，写上机型、系统版本、现象和去掉个人信息的统计数据。如果它帮你用上了另一台 Mac 的屏幕，欢迎点个 [Star](https://github.com/Shaojie66/LendScreen)。
