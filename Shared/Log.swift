@@ -1,15 +1,15 @@
 import Foundation
 import os
 
-/// 日志同时写到系统日志和 ~/Library/Logs/AirDisplay/<sender|receiver>.log（方便远程排查）。
+/// 日志同时写到系统日志和 ~/Library/Logs/LendScreen/<sender|receiver>.log（方便远程排查）。
 enum Log {
     /// Sender / Receiver 按可执行文件名区分
     private static let role: String = ProcessInfo.processInfo.processName.lowercased().contains("receiver") ? "receiver" : "sender"
-    private static let logger = Logger(subsystem: "io.github.shaojie66.airdisplay", category: role)
-    private static let queue = DispatchQueue(label: "airdisplay.log")
+    private static let logger = Logger(subsystem: "io.github.shaojie66.lendscreen", category: role)
+    private static let queue = DispatchQueue(label: "lendscreen.log")
     private static let fileHandle: FileHandle? = {
         let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/AirDisplay", isDirectory: true)
+            .appendingPathComponent("Library/Logs/LendScreen", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("\(role).log")
         if !FileManager.default.fileExists(atPath: url.path) {

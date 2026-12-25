@@ -44,7 +44,7 @@ enum ControlPanelTests {
                                             input: .enabled, automaticRecovery: "监测中，iPad 重连后将自动恢复",
                                             diagnostic: "HEVC · 三块显示器在线")
         control.update(status: connected, displayRunning: true, loopbackRunning: false, stats: "抓屏 58 fps · 编码 11.0 ms · 150 Mbps")
-        let panel = NSApp.windows.first { $0.title == "AirDisplay" }!
+        let panel = NSApp.windows.first { $0.title == "Lend Screen" }!
         panel.setContentSize(NSSize(width: 520, height: 520))
         let root = panel.contentView!
         let advanced = find("advanced.content", in: root)!
@@ -247,7 +247,7 @@ enum ControlPanelTests {
         expect(confirm.isEnabled, "Mac and Air can be confirmed directly")
         confirm.performClick(nil)
         expect(confirms.count == 2 && confirms.last?.manualResume == true && confirms.last?.frameID == 45,
-               "AirDisplay-only confirmation carries its own scope")
+               "Lend Screen-only confirmation carries its own scope")
         for id: UInt64 in 46...48 {
             let now = 18 + Double(id - 46) * 2
             policy.observeDelivery(id, now: now)

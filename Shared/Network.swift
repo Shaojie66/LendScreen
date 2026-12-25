@@ -3,7 +3,7 @@ import Network
 
 /// 网络约定：Bonjour 服务类型、TCP 参数、控制消息、接收端拆包。
 enum AirNet {
-    static let serviceType = "_airdisplay._tcp"
+    static let serviceType = "_lendscreen._tcp"
     /// 雷雳网桥接口名。视频只走这块网卡，不走 Wi‑Fi。
     static let bridgeInterfaceName = "bridge0"
 
@@ -137,7 +137,7 @@ final class MessageReader {
             } else if let header = FrameHeader(data) {
                 self.readPayload(header)
             } else {
-                self.onClose(NSError(domain: "AirDisplay", code: 2,
+                self.onClose(NSError(domain: "LendScreen", code: 2,
                                      userInfo: [NSLocalizedDescriptionKey: "收到无法识别的数据，断开"]))
             }
             if done { self.onClose(nil) }

@@ -97,7 +97,7 @@ final class ReceiverAppDelegate: NSObject, NSApplicationDelegate {
         window = KeyableWindow(contentRect: NSRect(origin: .zero, size: statusSize),
                                styleMask: [.titled, .closable, .miniaturizable],
                                backing: .buffered, defer: false)
-        window.title = "AirDisplay Receiver"
+        window.title = "Lend Screen Receiver"
         window.backgroundColor = .black
         window.isReleasedWhenClosed = false
         window.acceptsMouseMovedEvents = true
@@ -137,7 +137,7 @@ final class ReceiverAppDelegate: NSObject, NSApplicationDelegate {
     private func render(state: StreamClient.State) {
         switch state {
         case .searching(let hint):
-            message.stringValue = "AirDisplay 接收端\n\n\(hint)\n\n连上后会自动全屏。全屏时 ⌃⌥⌘Q 退出，⌃⌥⌘S 看统计。"
+            message.stringValue = "Lend Screen 接收端\n\n\(hint)\n\n连上后会自动全屏。全屏时 ⌃⌥⌘Q 退出，⌃⌥⌘S 看统计。"
             message.isHidden = false
             CGDisplayShowCursor(CGMainDisplayID())
             if isFullscreenShown { scheduleExitFullscreen() }
@@ -193,7 +193,7 @@ final class ReceiverAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.presentationOptions = []
         CGDisplayShowCursor(CGMainDisplayID())
         window.styleMask = [.titled, .closable, .miniaturizable]
-        window.title = "AirDisplay Receiver"
+        window.title = "Lend Screen Receiver"
         window.setContentSize(statusSize)
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -270,7 +270,7 @@ final class ReceiverAppDelegate: NSObject, NSApplicationDelegate {
     private func preventSleep() {
         let r = IOPMAssertionCreateWithName(kIOPMAssertionTypeNoDisplaySleep as CFString,
                                             IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                            "AirDisplay 正在显示画面" as CFString, &sleepAssertion)
+                                            "Lend Screen 正在显示画面" as CFString, &sleepAssertion)
         Log.info("防休眠：\(r == kIOReturnSuccess ? "已开启" : "失败")")
     }
 
@@ -288,7 +288,7 @@ final class ReceiverAppDelegate: NSObject, NSApplicationDelegate {
         fwd.state = forwardInput ? .on : .off
         appMenu.addItem(fwd)
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出 AirDisplay Receiver", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "退出 Lend Screen Receiver", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         NSApp.mainMenu = main
     }

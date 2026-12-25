@@ -51,7 +51,7 @@ final class VideoEncoder {
             }
         }
         guard session != nil else {
-            throw NSError(domain: "AirDisplay", code: 1, userInfo: [NSLocalizedDescriptionKey: "硬件编码器创建失败"])
+            throw NSError(domain: "LendScreen", code: 1, userInfo: [NSLocalizedDescriptionKey: "硬件编码器创建失败"])
         }
         Log.info("编码器：\(codec.name)\(settings.chroma444 ? " 4:4:4" : "")，低延迟码率控制=\(lowLatency)，\(settings.width)×\(settings.height)，\(settings.bitrate / 1_000_000) Mbps")
     }

@@ -286,7 +286,7 @@ enum RecoveryTests {
         p.stopped(now: 0)
         expect(p.phase == .waitingOwnRemoval, "self rebuild does not request Sidecar disconnection")
         expect(!observations(&p, baseline, from: 0), "old owned display must actually go offline")
-        expect(observations(&p, TopologySnapshot([builtin, sidecar]), from: 2), "same Sidecar remains online while only AirDisplay is rebuilt")
+        expect(observations(&p, TopologySnapshot([builtin, sidecar]), from: 2), "same Sidecar remains online while only Lend Screen is rebuilt")
         p.created(20, now: 4)
         var rebuilt = owned; rebuilt.id = 20
         let all = TopologySnapshot([builtin, sidecar, rebuilt])

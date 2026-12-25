@@ -26,7 +26,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     private var acceptsFrames = false
     @MainActor private var generation: UInt64 = 0
     @MainActor private let transitions = CaptureTransitions()
-    let queue = DispatchQueue(label: "airdisplay.capture", qos: .userInteractive)
+    let queue = DispatchQueue(label: "lendscreen.capture", qos: .userInteractive)
 
     /// chroma444 = true 时抓 4:4:4（彩色小字更干净，码率更高）
     @MainActor

@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "display.2", accessibilityDescription: "AirDisplay")
+        statusItem.button?.image = NSImage(systemSymbolName: "display.2", accessibilityDescription: "Lend Screen")
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
@@ -235,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.items.last?.isEnabled = RecoveryPresentation(policy: recovery, frameID: server.deliveryID, changingDisplay: changingDisplay).canConfirm
         menu.addItem(withTitle: "取消恢复（保持暂停）", action: #selector(cancelRecovery), keyEquivalent: "")
         menu.items.last?.isEnabled = !recovery.isIdle && !isRecoveryPaused
-        menu.addItem(withTitle: "仅恢复 AirDisplay（不代表随航已修复）", action: #selector(resumeDisplayOnly), keyEquivalent: "")
+        menu.addItem(withTitle: "仅恢复 Lend Screen（不代表随航已修复）", action: #selector(resumeDisplayOnly), keyEquivalent: "")
         menu.items.last?.isEnabled = isRecoveryPaused
         if let s = lastStats {
             for line in s.split(separator: "\n") { menu.addItem(disabled: String(line)) }
@@ -310,7 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Log.info("没有屏幕录制权限，请求授权")
             CGRequestScreenCaptureAccess()
             // 不用模态弹窗（会卡住整个 App 的按钮），提示写在面板上
-            lastStats = "⚠️ 需要「屏幕录制」权限：系统设置 → 隐私与安全性 → 屏幕与系统音频录制 → 打开 AirDisplaySender，然后重新打开本 App。"
+            lastStats = "⚠️ 需要「屏幕录制」权限：系统设置 → 隐私与安全性 → 屏幕与系统音频录制 → 打开 Lend Screen Sender，然后重新打开本 App。"
             refreshPanel()
             return
         }
@@ -476,7 +476,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             var baseline = RecoveryPolicy()
             guard recovery.isIdle, !changingDisplay, virtualDisplay.displayID != nil,
                   baseline.begin(DisplayInfo.topology(), ownedID: virtualDisplay.displayID, now: now) else {
-                recoveryNotice = "尚未开启自动恢复：请在内建主屏、AirDisplay 和一台 iPad 随航均在线时开启。"
+                recoveryNotice = "尚未开启自动恢复：请在内建主屏、Lend Screen 和一台 iPad 随航均在线时开启。"
                 refreshPanel(); controlPanel.showRecovery(); return
             }
         }
@@ -539,7 +539,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             accepted = recovery.retry(ownedID: virtualDisplay.displayID, now: now, method: method)
         }
         guard accepted else {
-            let reason = queryFailure ?? "当前在线显示器不符合内建主屏、AirDisplay 和一台 iPad 的环境要求"
+            let reason = queryFailure ?? "当前在线显示器不符合内建主屏、Lend Screen 和一台 iPad 的环境要求"
             recoveryNotice = "尚未开始恢复：" + reason + "。请保持 iPad 随航在线后重试。"
             refreshPanel(); return
         }
@@ -615,7 +615,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if recovery.method == .automaticSidecar {
             do {
                 if recovery.phase == .waitingBuiltin {
-                    // 停流结束且系统实际不再列出旧 AirDisplay 后，才调用系统随航断开。
+                    // 停流结束且系统实际不再列出旧 Lend Screen 后，才调用系统随航断开。
                     guard let snapshot, snapshot.valid,
                           !snapshot.displays.contains(where: { $0.id == recovery.originalDisplayID }) else {
                         refreshPanel(); return
@@ -725,9 +725,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try virtualDisplay.start(.air15)
                 guard operationGate.allowRecoveryStart(ticket) else { return }
                 server.resume()
-            } catch { if recoveryToken == ticket { pauseRecovery("手动恢复 AirDisplay 失败") } }
+            } catch { if recoveryToken == ticket { pauseRecovery("手动恢复 Lend Screen 失败") } }
         }
-        lastStats = "仅恢复 AirDisplay；未验证随航错配已修复"
+        lastStats = "仅恢复 Lend Screen；未验证随航错配已修复"
         refreshPanel()
     }
 

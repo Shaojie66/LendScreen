@@ -185,7 +185,7 @@ enum RecoveryMethod: Int, CaseIterable {
     var title: String {
         switch self {
         case .manual: return "手动重连 iPad（已验证）"
-        case .rebuildOnly: return "仅重建 AirDisplay（实验）"
+        case .rebuildOnly: return "仅重建 Lend Screen（实验）"
         case .automaticSidecar: return "自动重连 iPad（实验）"
         }
     }
@@ -555,15 +555,15 @@ struct RecoveryPresentation: Equatable {
         switch policy.phase {
         case .idle:
             title = "恢复 iPad 重复画面"
-            instruction = "请选择恢复方式。仅重建 AirDisplay 会保持 iPad 在线；自动重连会由软件断开、重新连接唯一的已连接 iPad。两种新方式仍需实验验证，最终均要逐屏确认。"
+            instruction = "请选择恢复方式。仅重建 Lend Screen 会保持 iPad 在线；自动重连会由软件断开、重新连接唯一的已连接 iPad。两种新方式仍需实验验证，最终均要逐屏确认。"
             step = 0; busy = false
         case .stopping:
-            title = "1 · 停止 AirDisplay"
+            title = "1 · 停止 Lend Screen"
             instruction = "正在停止旧画面连接。此时请不要重新连接随航；准备好后会提示你。"
             step = 1; busy = true
         case .waitingOwnRemoval:
-            title = "2 · 等待 AirDisplay 离线"
-            instruction = "正在确认旧虚拟屏已经离线、原 iPad 仍在线。请保持随航连接；稳定后会自动重建 AirDisplay。Air 暂时保留旧画面，输入禁用。"
+            title = "2 · 等待 Lend Screen 离线"
+            instruction = "正在确认旧虚拟屏已经离线、原 iPad 仍在线。请保持随航连接；稳定后会自动重建 Lend Screen。Air 暂时保留旧画面，输入禁用。"
             step = 2; busy = true
         case .waitingBuiltin:
             title = policy.method == .automaticSidecar ? "2 · 自动断开 iPad" : "2 · 断开 iPad 随航"
@@ -574,12 +574,12 @@ struct RecoveryPresentation: Equatable {
         case .waitingSidecar:
             title = policy.method == .automaticSidecar ? "3 · 自动重新连接 iPad" : "3 · 重新连接 iPad"
             instruction = policy.method == .automaticSidecar
-                ? "已确认只剩内建屏，正在自动连接同一台 iPad。请保持 iPad 唤醒且已解锁；收到系统稳定上线证据后才会重建 AirDisplay。"
+                ? "已确认只剩内建屏，正在自动连接同一台 iPad。请保持 iPad 唤醒且已解锁；收到系统稳定上线证据后才会重建 Lend Screen。"
                 : "已确认只剩内建屏。现在在 Pro 上重新连接 iPad 随航，并选择「扩展显示屏」。Air 此时仍保留旧画面，等待连接完成后恢复。"
             step = 3; busy = policy.method == .automaticSidecar
         case .waitingVirtual:
-            title = "4 · 恢复 AirDisplay"
-            instruction = "副屏已重新接入，正在等待 AirDisplay 显示模式稳定。"
+            title = "4 · 恢复 Lend Screen"
+            instruction = "副屏已重新接入，正在等待 Lend Screen 显示模式稳定。"
             step = 4; busy = true
         case .waitingStream:
             title = "4 · 等待 Air 画面"
@@ -588,12 +588,12 @@ struct RecoveryPresentation: Equatable {
         case .awaitingConfirmation:
             title = manualResume ? "核对 Mac 和 Air 的画面" : "5 · 逐屏核对动态画面"
             instruction = manualResume
-                ? "本次仅恢复 AirDisplay，不确认随航是否恢复。点「显示核对标记」，核对 Mac 和 Air 的编号不同、计数持续变化，再点「画面正确，恢复输入」。"
+                ? "本次仅恢复 Lend Screen，不确认随航是否恢复。点「显示核对标记」，核对 Mac 和 Air 的编号不同、计数持续变化，再点「画面正确，恢复输入」。"
                 : "点「显示核对标记」，核对 Mac 主屏、iPad 和 Air 的编号和颜色各不相同、计数持续变化。无误后点「画面正确，恢复输入」。若仍然重复，请报告失败。"
             step = 5; busy = false
         case .paused(let reason):
             title = "恢复已暂停"
-            instruction = reason + "。Air 的画面与输入保持暂停，会保留旧画面。请在 Pro 上重试完整流程，或仅恢复 AirDisplay；后者不代表随航问题已解决。"
+            instruction = reason + "。Air 的画面与输入保持暂停，会保留旧画面。请在 Pro 上重试完整流程，或仅恢复 Lend Screen；后者不代表随航问题已解决。"
             step = 0; busy = false
         }
         detail = instruction + (policy.longUserWait ? "\n\n仍在等待你的操作，没有超时退出。完成上述步骤后会继续；也可以取消并保持暂停。" : "")

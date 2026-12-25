@@ -1,16 +1,18 @@
-# AirDisplay：把 MacBook Air 变成 MacBook Pro 的有线扩展屏
+# Lend Screen：把 MacBook Air 变成 MacBook Pro 的有线扩展屏
 
 > 本文件是项目说明，给在这个文件夹里工作的 Claude Code 读。和用户沟通请用中文。
 
+名字只有一个：给人看的地方写 Lend Screen，中文界面和中文文档也不翻译；代码、仓库、文件名和路径写 LendScreen。
+
 ## 1. 要做什么
 
-自制一个类似 Luna Display（Mac-to-Mac 模式）的软件方案：
+自制一个软件方案，用一根线把另一台 Mac 变成主力 Mac 的扩展屏：
 
 1. 在 **MacBook Pro** 上创建一块**虚拟显示器**，macOS 把它当成真的外接屏（窗口能拖过去、鼠标能滑过去）。
 2. 抓取这块虚拟屏的画面，默认协商直传 NV12 像素，4:4:4 和未协商时用硬件编码器压缩，通过两台 Mac 之间的**雷雳网桥（Thunderbolt Bridge）**发送。
 3. **MacBook Air** 上的接收程序全屏显示直传像素或解码后的视频。
 
-最终目标是三屏同时工作：**Pro 本机屏幕 + iPad（随航 Sidecar）+ Air（AirDisplay）**。
+最终目标是三屏同时工作：**Pro 本机屏幕 + iPad（随航 Sidecar）+ Air（Lend Screen）**。
 
 ## 2. 为什么不用现成方案（已经讨论并排除）
 
@@ -19,7 +21,7 @@
 | 苹果"隔空播放到 Mac"（AirPlay to Mac） | 能把 Air 当扩展屏，但**和 iPad 随航互斥**：用户实测，Air 一连上，随航就断开 |
 | 通用控制（Universal Control） | 只是共用键鼠，不是扩展屏；用户担心文件分散在两台机器上 |
 | Deskreen 等浏览器方案 | 延迟高，用户明确不想要卡顿 |
-| Luna Display | 需要买硬件；用户想自己做 |
+| 需要另购硬件的双 Mac 扩展屏方案 | 需要买硬件；用户想自己做 |
 | Sunshine + Moonlight | macOS 上是实验性质；用户选择自己写 |
 
 用户最在意的两件事：**低卡顿**、**文字清晰**。
@@ -41,7 +43,7 @@
 ### 4.1 Sender（Pro 上，菜单栏 App）
 
 1. **虚拟显示器**：使用 `CGVirtualDisplay`（CoreGraphics 里**未公开的私有 API**），需要在桥接头文件里自己声明 `CGVirtualDisplay`、`CGVirtualDisplayDescriptor`、`CGVirtualDisplaySettings`、`CGVirtualDisplayMode`。可参考开源项目 DeskPad（github.com/Stengo/DeskPad）的声明和用法。
-   - 显示器命名为 "AirDisplay"。
+   - 显示器命名为 "Lend Screen"。
    - 默认模式：1440×932 点 @2x，即 2880×1864 像素，和 Air 屏幕像素一一对应，文字最清楚。之后可以加其他缩放档位。
    - 刷新率 60Hz。
 2. **抓屏**：ScreenCaptureKit，`SCStream` 只抓虚拟显示器这一块。
@@ -58,7 +60,7 @@
    - v1 用 TCP + `TCP_NODELAY`。线直连基本不丢包，TCP 足够，实现也最简单。
    - 通过 hello 协商叠加能力。仅在底帧已发送（直传时还须收到确认）且没有待发送的完整画面时，才允许发送相对此帧的累计变化区域。接收端只叠加到匹配的底帧。
    - 压缩视频每帧加长度前缀：帧号、抓取时间戳、是否关键帧、数据长度，后面跟编码数据。关键帧前带上参数集（SPS/PPS/VPS）。
-   - 发现机制：Bonjour（`_airdisplay._tcp`），**优先走雷雳网桥接口**（通常是 `bridge0`，地址是 169.254.x.x）。默认不走 Wi‑Fi。
+   - 发现机制：Bonjour（`_lendscreen._tcp`），**优先走雷雳网桥接口**（通常是 `bridge0`，地址是 169.254.x.x）。默认不走 Wi‑Fi。
    - **M3 实现**：Network.framework 的 `NWPathMonitor` 看不到 bridge0，不能按网卡类型筛选。做法是：Receiver 用 `NWBrowser` 找服务，只选 `result.interfaces` 里有 bridge0 的结果，并把这块 `NWInterface` 设为连接的 `requiredInterface`；Sender 拒绝从 Wi‑Fi 进来的连接。
    - 控制消息和帧头一样固定 32 字节（magic 区分），包括像素提交确认、请求关键帧、ping/pong（估算两机时钟差，算端到端延迟）。
    - 两个 App 都要 `NSBonjourServices` + `NSLocalNetworkUsageDescription`（macOS 15+ 本地网络权限），写在各自的 `Info.plist` 里。
@@ -97,7 +99,7 @@
   - 雷雳网桥：`ifconfig bridge0` 有没有 169.254.x.x 地址，能不能 ping 通 Air。如果网桥没建立，大概率是线材不是雷雳 / USB4 线，要告诉用户换线。
   - 可选：用 iperf3 测一下网桥带宽。
 - **M1 虚拟显示器（关键的"做不做得下去"测试）**
-  - Sender 创建 "AirDisplay" 虚拟屏，在 系统设置 → 显示器 里能看到，能把窗口拖进去。
+  - Sender 创建 "Lend Screen" 虚拟屏，在 系统设置 → 显示器 里能看到，能把窗口拖进去。
   - **必须验证：虚拟屏和 iPad 随航能同时工作。** 如果有冲突，先停下来，向用户汇报。
 - **M2 本机回环**：在 Pro 上跑通 抓屏 → 编码 → 解码 → 在一个窗口里显示。测编码和解码耗时，看文字清晰度。
 - **M3 跨机**：Receiver 跑在 Air 上，通过网桥连接，全屏显示。
@@ -108,7 +110,7 @@
 
 ## 7. 成功标准
 
-- 三屏同时稳定工作：Pro + iPad（随航）+ Air（AirDisplay）。
+- 三屏同时稳定工作：Pro + iPad（随航）+ Air（Lend Screen）。
 - 端到端延迟：目标 ≤ 2 帧（约 33 ms），可以接受 ≤ 50 ms。拖动窗口没有明显拖影。
 - 静态文字和 Air 本机显示的清晰度很难看出区别。
 - 稳定 60fps，Pro 上的 CPU 占用尽量低。
@@ -134,7 +136,7 @@
 ## 10. 目录约定
 
 ```
-AirDisplay/
+LendScreen/
 ├── CLAUDE.md          项目说明（本文件）
 ├── README.md          对外介绍
 ├── docs/              里程碑报告（已脱敏）
@@ -145,12 +147,12 @@ AirDisplay/
 └── Receiver/          Air 上的接收 App
 ```
 
-安装：Sender 装在 Pro 的 `/Applications/AirDisplaySender.app`（登录项和权限都认这个位置），更新时先退出再覆盖。
+安装：Sender 装在 Pro 的 `/Applications/LendScreenSender.app`（登录项和权限都认这个位置），更新时先退出再覆盖。从改名前的版本换过来，要两台一起换并重新授权，步骤见 `docs/rename-to-lend-screen.md`。
 
-构建：`xcodegen generate && xcodebuild -project AirDisplay.xcodeproj -scheme Sender -derivedDataPath build build`，产物在 `build/Build/Products/Debug/`（已忽略）。
+构建：`xcodegen generate && xcodebuild -project LendScreen.xcodeproj -scheme Sender -derivedDataPath build build`，产物在 `build/Build/Products/Debug/`（已忽略）。
 
 恢复逻辑回归：`mkdir -p build && xcrun swiftc -parse-as-library Sender/Sources/RecoveryPolicy.swift Tests/RecoveryTests.swift -o build/recovery-tests && build/recovery-tests`。测试不创建显示器、不改系统设置、不注入真实输入。
 
-Sender 菜单中的恢复入口目前是设备实验：仅支持内建主屏 + AirDisplay + 用户确认是随航的一块副屏。实验期间关闭普通启动及远程输入；必须实际观测到仅内建屏、随后副屏重新接入且稳定，才重建虚拟屏。恢复推流后目视核对 Mac 主屏、iPad 和 Air 的动态标记，再在 Pro 上单击确认。仅恢复 AirDisplay 时只核对 Mac 和 Air。保留环境确认、重试、取消和输入锁。Air 重连或直接换流时提示重新核对，过期确认被拒时明确提示，保留暂停原因和其他警告。按用户要求先完成代码及本地验证，再统一做设备实验；用户已授权本轮切换实验构建，现已备份旧版并正常退出、覆盖安装后启动新版。后续更新仍须先正常退出，当前三屏组合已连续通过三轮真实故障后的同进程恢复与人工画面、输入确认；恢复中重连、取消、休眠唤醒等设备场景与无感兼容仍待验收。
+Sender 菜单中的恢复入口目前是设备实验：仅支持内建主屏 + Lend Screen + 用户确认是随航的一块副屏。实验期间关闭普通启动及远程输入；必须实际观测到仅内建屏、随后副屏重新接入且稳定，才重建虚拟屏。恢复推流后目视核对 Mac 主屏、iPad 和 Air 的动态标记，再在 Pro 上单击确认。仅恢复 Lend Screen 时只核对 Mac 和 Air。保留环境确认、重试、取消和输入锁。Air 重连或直接换流时提示重新核对，过期确认被拒时明确提示，保留暂停原因和其他警告。按用户要求先完成代码及本地验证，再统一做设备实验；用户已授权本轮切换实验构建，现已备份旧版并正常退出、覆盖安装后启动新版。后续更新仍须先正常退出，当前三屏组合已连续通过三轮真实故障后的同进程恢复与人工画面、输入确认；恢复中重连、取消、休眠唤醒等设备场景与无感兼容仍待验收。
 
 离屏界面回归：`xcrun swiftc -parse-as-library Sender/Sources/RecoveryPolicy.swift Sender/Sources/ControlPanel.swift Sender/Sources/FirstClickView.swift Sender/Sources/TestPattern.swift Shared/Log.swift Tests/ControlPanelTests.swift -o build/control-panel-tests && build/control-panel-tests`。只验证离屏控件操作与布局，不启动 Sender，不改变现有显示连接。

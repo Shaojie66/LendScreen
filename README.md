@@ -1,14 +1,14 @@
-<!-- README_SYNC: source=working-tree; updated=2026-12-12 -->
+<!-- README_SYNC: source=working-tree; updated=2026-12-25 -->
 
 简体中文 · [English](./README_EN.md)
 
-# AirDisplay
+# Lend Screen
 
 **把另一台 Mac 变成有线扩展屏，同时保留 iPad 随航。**
 
-有同样的双 Mac 需求，可以 [点个 Star 收藏](https://github.com/Shaojie66/AirDisplay)，方便以后回来。
+有同样的双 Mac 需求，可以 [点个 Star 收藏](https://github.com/Shaojie66/LendScreen)，方便以后回来。
 
-[![Stars](https://img.shields.io/github/stars/Shaojie66/AirDisplay?style=flat)](https://github.com/Shaojie66/AirDisplay)
+[![Stars](https://img.shields.io/github/stars/Shaojie66/LendScreen?style=flat)](https://github.com/Shaojie66/LendScreen)
 [![Platform](https://img.shields.io/badge/platform-macOS-blue?style=flat)](./project.yml)
 [![Swift](https://img.shields.io/badge/Swift-5.0-orange?style=flat)](./project.yml)
 [![Status](https://img.shields.io/badge/status-experimental-yellow?style=flat)](#status)
@@ -16,7 +16,7 @@
 
 主力 Mac 运行应用，另一台 Mac 只负责显示。窗口可以从主屏拖到副 Mac，文件和应用仍留在主力 Mac 上；接上 iPad 随航后，就是三屏工作区。
 
-这个项目源于一次实际限制：在作者的设备上，AirPlay to Mac 一连上，iPad 随航就会断开。AirDisplay 通过虚拟显示器和雷雳网桥传画面，已在 MacBook Pro + MacBook Air + iPad 上验证三屏共存。见 [跨机实测](./docs/M3-cross-machine.md)。
+这个项目源于一次实际限制：在作者的设备上，AirPlay to Mac 一连上，iPad 随航就会断开。Lend Screen 通过虚拟显示器和雷雳网桥传画面，已在 MacBook Pro + MacBook Air + iPad 上验证三屏共存。见 [跨机实测](./docs/M3-cross-machine.md)。
 
 - **扩展桌面**：主力 Mac 创建独立虚拟屏，副 Mac 全屏显示这块屏幕。
 - **文字与画质**：默认 2880×1864 像素、1440×932 点 HiDPI、60 Hz；可选 4:4:4 色度，改善彩色小字，代价是更高码率和延迟。
@@ -44,8 +44,8 @@
 已有仓库可跳过克隆；以下构建命令都在仓库根目录执行。
 
 ```sh
-git clone https://github.com/Shaojie66/AirDisplay.git
-cd AirDisplay
+git clone https://github.com/Shaojie66/LendScreen.git
+cd LendScreen
 cp -n Config/Local.xcconfig.example Config/Local.xcconfig
 ```
 
@@ -55,18 +55,18 @@ cp -n Config/Local.xcconfig.example Config/Local.xcconfig
 
 ```sh
 xcodegen generate
-xcodebuild -project AirDisplay.xcodeproj -scheme Sender -configuration Release -derivedDataPath build build
-xcodebuild -project AirDisplay.xcodeproj -scheme Receiver -configuration Release -derivedDataPath build build
+xcodebuild -project LendScreen.xcodeproj -scheme Sender -configuration Release -derivedDataPath build build
+xcodebuild -project LendScreen.xcodeproj -scheme Receiver -configuration Release -derivedDataPath build build
 ```
 
 构建产物位于 `build/Build/Products/Release/`：
 
 | App | 放在哪台 Mac | 用途 |
 | --- | --- | --- |
-| `AirDisplaySender.app` | 主力 Mac 的「应用程序」 | 创建虚拟屏、抓屏、发送像素或压缩视频 |
-| `AirDisplayReceiver.app` | 副 Mac 的「应用程序」 | 接收画面、全屏显示和转发键鼠 |
+| `LendScreenSender.app` | 主力 Mac 的「应用程序」 | 创建虚拟屏、抓屏、发送像素或压缩视频 |
+| `LendScreenReceiver.app` | 副 Mac 的「应用程序」 | 接收画面、全屏显示和转发键鼠 |
 
-Receiver 可通过隔空投送拷到副 Mac。更新 App 时先退出旧版，再覆盖；Sender 保持安装在 `/Applications/AirDisplaySender.app`，避免登录项和权限因位置变化受到影响。
+Receiver 可通过隔空投送拷到副 Mac。更新 App 时先退出旧版，再覆盖；从改名前的版本换过来，两台要一起换，见[换机说明](./docs/rename-to-lend-screen.md)。Sender 保持安装在 `/Applications/LendScreenSender.app`，避免登录项和权限因位置变化受到影响。
 
 ### 3. 首次打开并授权
 
@@ -74,15 +74,15 @@ Receiver 可通过隔空投送拷到副 Mac。更新 App 时先退出旧版，�
 
 | 权限 | 授予位置 | 何时需要 |
 | --- | --- | --- |
-| 屏幕录制 / 屏幕与系统音频录制 | 主力 Mac → 隐私与安全性 → AirDisplay Sender | 抓取虚拟屏画面；授权后重新打开 Sender |
+| 屏幕录制 / 屏幕与系统音频录制 | 主力 Mac → 隐私与安全性 → Lend Screen Sender | 抓取虚拟屏画面；授权后重新打开 Sender |
 | 本地网络 | 两台 Mac 的系统提示或隐私与安全性设置 | 发现与连接对方 |
-| 辅助功能 | 主力 Mac → 隐私与安全性 → AirDisplay Sender | 想用副 Mac 的键盘和触控板时 |
+| 辅助功能 | 主力 Mac → 隐私与安全性 → Lend Screen Sender | 想用副 Mac 的键盘和触控板时 |
 
 ### 4. 连接并拖入一个窗口
 
-用线连接两台 Mac，确认「系统设置 → 网络」中的雷雳网桥已建立。Sender 启动后先等待连接；Receiver 自动发现对方，连上后进入全屏，Sender 同时创建名为 **AirDisplay** 的虚拟屏。
+用线连接两台 Mac，确认「系统设置 → 网络」中的雷雳网桥已建立。Sender 启动后先等待连接；Receiver 自动发现对方，连上后进入全屏，Sender 同时创建名为 **Lend Screen** 的虚拟屏。
 
-在主力 Mac 的「系统设置 → 显示器」里调整 AirDisplay 的排列，把一个窗口拖过去。**副 Mac 能显示并操作这个窗口，就是首次连接成功。** 需要三屏时再连接 iPad 随航。
+在主力 Mac 的「系统设置 → 显示器」里调整 Lend Screen 的排列，把一个窗口拖过去。**副 Mac 能显示并操作这个窗口，就是首次连接成功。** 需要三屏时再连接 iPad 随航。
 
 <a id="usage"></a>
 
@@ -154,12 +154,12 @@ Bonjour 负责发现服务；Receiver 将连接绑定到 `bridge0`，避免同�
 虚拟屏、随航共存、跨机显示、断线重连和基础键鼠转发已有验证记录。项目仍是针对当前设备组合验证的实验实现。
 
 - **分辨率目前固定**：默认针对 15 英寸 MacBook Air；没有任意机型、自适应分辨率的验证。接收端系统缩放可能引入二次缩放，影响清晰度。
-- **输入转发有范围**：`⌘Tab`、`⌘Space` 等系统快捷键会先被副 Mac 处理；缩放、旋转和三指手势不转发。副机触控板只能在 AirDisplay 区域内操作，不能跨到主机其他屏幕。见 [输入转发记录](./docs/M5-input.md)。
+- **输入转发有范围**：`⌘Tab`、`⌘Space` 等系统快捷键会先被副 Mac 处理；缩放、旋转和三指手势不转发。副机触控板只能在 Lend Screen 区域内操作，不能跨到主机其他屏幕。见 [输入转发记录](./docs/M5-input.md)。
 - **单接收端**：同一时间只服务一个 Receiver，新连接会替换旧连接。
 - **无音频传输**：当前只传画面和键鼠事件。
 - **延迟仍有优化空间**：Metal 直接呈现已讨论，但当前暂缓，尚未实现。
 - **私有 API 兼容性有限**：系统升级后需重新验证，不保证所有 Mac 或 macOS 版本可用。
-- **随航可能出现画面错配**：虚拟屏和随航重连后，系统可能报告独立桌面，实际画面却来自另一块屏。Sender 提供手动和自动随航重连流程；两者已在当前三屏组合各通过三轮同进程故障恢复验证（2026-10-25 至 2026-10-26）。另有默认关闭的“自动恢复随航连接”开关，用于在已绑定目标重新上线时自动启动完整恢复，该事件路径已于 2026-10-26 通过首轮设备验证，未出现自身重连循环。期间禁用远程输入，恢复后逐屏目视核对动态标记，再直接点「画面正确，恢复输入」。仅恢复 AirDisplay 时只核对 Mac 和 Air。Air 重连或换流时，面板会提示重新核对。过期的确认不会生效，面板会提示你。新版单次确认尚待设备验证。仅重建 AirDisplay 的实验路径在错配场景中已出现失败；并未根治系统错配，重连、取消和休眠唤醒的其他场景仍待实测，见[恢复实验方案](./docs/sidecar-stream-mismatch-plan.md)。
+- **随航可能出现画面错配**：虚拟屏和随航重连后，系统可能报告独立桌面，实际画面却来自另一块屏。Sender 提供手动和自动随航重连流程；两者已在当前三屏组合各通过三轮同进程故障恢复验证（2026-10-25 至 2026-10-26）。另有默认关闭的“自动恢复随航连接”开关，用于在已绑定目标重新上线时自动启动完整恢复，该事件路径已于 2026-10-26 通过首轮设备验证，未出现自身重连循环。期间禁用远程输入，恢复后逐屏目视核对动态标记，再直接点「画面正确，恢复输入」。仅恢复 Lend Screen 时只核对 Mac 和 Air。Air 重连或换流时，面板会提示重新核对。过期的确认不会生效，面板会提示你。新版单次确认尚待设备验证。仅重建 Lend Screen 的实验路径在错配场景中已出现失败；并未根治系统错配，重连、取消和休眠唤醒的其他场景仍待实测，见[恢复实验方案](./docs/sidecar-stream-mismatch-plan.md)。
 
 ### 连不上时先检查
 
@@ -174,6 +174,8 @@ Bonjour 负责发现服务；Receiver 将连接绑定到 `bridge0`，避免同�
 
 本项目采用 [MIT 许可证](./LICENSE) 开源，允许使用、修改、分发和商用，需保留版权声明及许可声明。
 
-虚拟显示器的私有 API 声明参考了 [DeskPad](https://github.com/Stengo/DeskPad)，其版权与许可声明保留在 [第三方声明](./THIRD_PARTY_NOTICES.md) 中。
+虚拟显示器的私有 API 声明参考了 [DeskPad](https://github.com/Stengo/DeskPad)，这份声明最早来自 [KhaosT/CGVirtualDisplay](https://github.com/KhaosT/CGVirtualDisplay)；随航的断开与重连参考了 [SidecarLauncher](https://github.com/Ocasio-J/SidecarLauncher)。它们的版权与许可说明保留在 [第三方声明](./THIRD_PARTY_NOTICES.md) 中。
 
-如果 AirDisplay 帮你用上了另一台 Mac 的屏幕，欢迎 [Star 收藏](https://github.com/Shaojie66/AirDisplay)。复现问题或有改进建议，可提交 [Issue](https://github.com/Shaojie66/AirDisplay/issues)，附上机型、系统版本、现象和脱敏后的统计信息。
+Lend Screen 是独立的开源项目，与 Apple 无关联，未获其授权或认可。Mac、MacBook、iPad、AirPlay、Sidecar 是 Apple Inc. 的商标。
+
+如果 Lend Screen 帮你用上了另一台 Mac 的屏幕，欢迎 [Star 收藏](https://github.com/Shaojie66/LendScreen)。复现问题或有改进建议，可提交 [Issue](https://github.com/Shaojie66/LendScreen/issues)，附上机型、系统版本、现象和脱敏后的统计信息。

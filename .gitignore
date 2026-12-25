@@ -18,7 +18,7 @@ Config/Local.xcconfig
 *.pcap
 
 # xcodegen 生成的工程，从 project.yml 重新生成
-AirDisplay.xcodeproj/
+*.xcodeproj/
 
 # 构建产物
 build/

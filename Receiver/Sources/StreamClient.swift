@@ -34,7 +34,7 @@ final class StreamClient {
     /// 最近一帧的宽高比（用来把鼠标位置换算到画面里）
     private(set) var videoAspect: CGFloat?
 
-    private let queue = DispatchQueue(label: "airdisplay.client", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "lendscreen.client", qos: .userInteractive)
     private var browser: NWBrowser?
     private var connection: NWConnection?
     private var reader: MessageReader?
@@ -81,7 +81,7 @@ final class StreamClient {
         b.browseResultsChangedHandler = { [weak self] results, _ in self?.pick(from: results) }
         b.start(queue: queue)
         browser = b
-        state = .searching(hint: "正在寻找 Pro 上的 AirDisplay Sender…")
+        state = .searching(hint: "正在寻找 Pro 上的 Lend Screen Sender…")
     }
 
     private func pick(from results: Set<NWBrowser.Result>) {
@@ -136,7 +136,7 @@ final class StreamClient {
             case .waiting(let e):
                 // 典型情况：本地网络权限被拒（macOS 15+），连接会一直卡在 waiting
                 Log.info("连接等待：\(e)")
-                self.state = .searching(hint: "连接被系统挡住：\(e.localizedDescription)\n如果是本地网络权限：系统设置 → 隐私与安全性 → 本地网络 → 打开 AirDisplay Receiver，然后重新打开本 App。")
+                self.state = .searching(hint: "连接被系统挡住：\(e.localizedDescription)\n如果是本地网络权限：系统设置 → 隐私与安全性 → 本地网络 → 打开 Lend Screen Receiver，然后重新打开本 App。")
                 self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak c] in
                     guard let self, let c, c === self.connection, c.state != .ready else { return }
                     Log.info("连接 5 秒未就绪，重试")

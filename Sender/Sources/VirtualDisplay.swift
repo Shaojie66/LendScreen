@@ -17,7 +17,7 @@ final class VirtualDisplay {
 
         /// 默认：和 15" MacBook Air (2880×1864, 224 ppi) 像素一一对应。
         static let air15 = Config(
-            name: "AirDisplay",
+            name: "Lend Screen",
             pointWidth: 1440, pointHeight: 932,
             refreshRate: 60,
             sizeInMillimeters: CGSize(width: 327, height: 211)

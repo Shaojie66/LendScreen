@@ -1,14 +1,14 @@
-<!-- README_SYNC: source=working-tree; updated=2026-12-12 -->
+<!-- README_SYNC: source=working-tree; updated=2026-12-25 -->
 
 [简体中文](./README.md) · English
 
-# AirDisplay
+# Lend Screen
 
 **Use another Mac as a wired extended display while keeping your iPad connected through Sidecar.**
 
-Have a similar dual-Mac setup? [Star the repository](https://github.com/Shaojie66/AirDisplay) to find it again later.
+Have a similar dual-Mac setup? [Star the repository](https://github.com/Shaojie66/LendScreen) to find it again later.
 
-[![Stars](https://img.shields.io/github/stars/Shaojie66/AirDisplay?style=flat)](https://github.com/Shaojie66/AirDisplay)
+[![Stars](https://img.shields.io/github/stars/Shaojie66/LendScreen?style=flat)](https://github.com/Shaojie66/LendScreen)
 [![Platform](https://img.shields.io/badge/platform-macOS-blue?style=flat)](./project.yml)
 [![Swift](https://img.shields.io/badge/Swift-5.0-orange?style=flat)](./project.yml)
 [![Status](https://img.shields.io/badge/status-experimental-yellow?style=flat)](#status)
@@ -16,7 +16,7 @@ Have a similar dual-Mac setup? [Star the repository](https://github.com/Shaojie6
 
 Your main Mac runs the applications. The second Mac displays an extended desktop, so you can drag windows onto it while keeping applications and files on the main machine. Add an iPad through Sidecar for a three-screen workspace.
 
-The project started with a problem on the author's devices: connecting AirPlay to Mac disconnected the iPad's Sidecar session. AirDisplay uses a virtual display and Thunderbolt Bridge instead. A MacBook Pro + MacBook Air + iPad setup has been verified in the [cross-machine test](./docs/M3-cross-machine.md).
+The project started with a problem on the author's devices: connecting AirPlay to Mac disconnected the iPad's Sidecar session. Lend Screen uses a virtual display and Thunderbolt Bridge instead. A MacBook Pro + MacBook Air + iPad setup has been verified in the [cross-machine test](./docs/M3-cross-machine.md).
 
 - **An extended desktop**: Sender creates a separate virtual display; Receiver shows it full screen on the second Mac.
 - **Text clarity controls**: 2880×1864 pixels at 1440×932 HiDPI points, 60 Hz. Optional 4:4:4 chroma improves small colored text at the cost of bandwidth and latency.
@@ -44,8 +44,8 @@ Ready to try it? Go to [Quick start](#quick-start).
 Skip cloning if you already have the repository. Run all build commands from its root.
 
 ```sh
-git clone https://github.com/Shaojie66/AirDisplay.git
-cd AirDisplay
+git clone https://github.com/Shaojie66/LendScreen.git
+cd LendScreen
 cp -n Config/Local.xcconfig.example Config/Local.xcconfig
 ```
 
@@ -55,18 +55,18 @@ Edit `Config/Local.xcconfig` locally and replace `YOUR_TEAM_ID` with your own Te
 
 ```sh
 xcodegen generate
-xcodebuild -project AirDisplay.xcodeproj -scheme Sender -configuration Release -derivedDataPath build build
-xcodebuild -project AirDisplay.xcodeproj -scheme Receiver -configuration Release -derivedDataPath build build
+xcodebuild -project LendScreen.xcodeproj -scheme Sender -configuration Release -derivedDataPath build build
+xcodebuild -project LendScreen.xcodeproj -scheme Receiver -configuration Release -derivedDataPath build build
 ```
 
 Build products are written to `build/Build/Products/Release/`:
 
 | Application | Install on | Role |
 | --- | --- | --- |
-| `AirDisplaySender.app` | Applications on the main Mac | Create the virtual display, capture and send pixels or compressed video |
-| `AirDisplayReceiver.app` | Applications on the second Mac | Receive frames, display full screen, and forward input |
+| `LendScreenSender.app` | Applications on the main Mac | Create the virtual display, capture and send pixels or compressed video |
+| `LendScreenReceiver.app` | Applications on the second Mac | Receive frames, display full screen, and forward input |
 
-AirDrop is one way to transfer Receiver to the second Mac. Quit the old application before replacing it. Keep Sender at `/Applications/AirDisplaySender.app` so moving it does not interfere with login items and permissions.
+AirDrop is one way to transfer Receiver to the second Mac. Quit the old application before replacing it. If you are moving from a build made before the rename, replace both Macs together; see the [migration notes](./docs/rename-to-lend-screen.md) (Chinese). Keep Sender at `/Applications/LendScreenSender.app` so moving it does not interfere with login items and permissions.
 
 ### 3. Launch and grant permissions
 
@@ -74,15 +74,15 @@ Open the appropriate application on each Mac. If macOS blocks an application you
 
 | Permission | Grant on | Needed for |
 | --- | --- | --- |
-| Screen Recording / Screen & System Audio Recording | Main Mac → Privacy & Security → AirDisplay Sender | Capturing the virtual display; reopen Sender after granting access |
+| Screen Recording / Screen & System Audio Recording | Main Mac → Privacy & Security → Lend Screen Sender | Capturing the virtual display; reopen Sender after granting access |
 | Local Network | System prompt or Privacy & Security on both Macs | Discovering and connecting to the other machine |
-| Accessibility | Main Mac → Privacy & Security → AirDisplay Sender | Using the second Mac's keyboard and trackpad |
+| Accessibility | Main Mac → Privacy & Security → Lend Screen Sender | Using the second Mac's keyboard and trackpad |
 
 ### 4. Connect and move a window
 
-Connect the Macs with the cable and confirm Thunderbolt Bridge is established in System Settings → Network. Sender initially waits for a connection. Receiver discovers it automatically, switches to full screen when connected, and Sender creates a virtual display named **AirDisplay**.
+Connect the Macs with the cable and confirm Thunderbolt Bridge is established in System Settings → Network. Sender initially waits for a connection. Receiver discovers it automatically, switches to full screen when connected, and Sender creates a virtual display named **Lend Screen**.
 
-Arrange AirDisplay in System Settings → Displays on the main Mac, then drag a window onto it. **Seeing and interacting with that window on the second Mac confirms the first connection.** Connect your iPad through Sidecar when you want the third screen.
+Arrange Lend Screen in System Settings → Displays on the main Mac, then drag a window onto it. **Seeing and interacting with that window on the second Mac confirms the first connection.** Connect your iPad through Sidecar when you want the third screen.
 
 <a id="usage"></a>
 
@@ -154,12 +154,12 @@ Source entry points: [Sender](./Sender/Sources/), [Receiver](./Receiver/Sources/
 Development records cover virtual display creation, Sidecar coexistence, cross-machine video, reconnection, and basic input forwarding. This is still an experimental implementation verified on the current hardware combination.
 
 - **Fixed display configuration**: the default targets a 15-inch MacBook Air. Arbitrary models and adaptive resolutions have not been validated. Receiver's system scaling can add another scaling pass and affect clarity.
-- **Input forwarding has limits**: shortcuts such as `⌘Tab` and `⌘Space` are handled by the second Mac first. Pinch, rotation, and three-finger gestures are not forwarded. Its trackpad controls the AirDisplay area only, not the main Mac's other screens. See [input forwarding](./docs/M5-input.md).
+- **Input forwarding has limits**: shortcuts such as `⌘Tab` and `⌘Space` are handled by the second Mac first. Pinch, rotation, and three-finger gestures are not forwarded. Its trackpad controls the Lend Screen area only, not the main Mac's other screens. See [input forwarding](./docs/M5-input.md).
 - **One Receiver at a time**: a new connection replaces the previous Receiver.
 - **No audio streaming**: the current implementation sends video and input events only.
 - **Presentation latency can still improve**: direct Metal presentation was discussed and deferred; it is not implemented.
 - **Private API compatibility**: OS upgrades require another verification pass. Support is not guaranteed across all Mac models or macOS versions.
-- **Sidecar can show the wrong display**: after virtual-display or Sidecar reconnection, macOS may report independent desktops while streaming content from another screen. Manual and software-controlled Sidecar reconnection each passed three fault-recovery rounds in the same Sender process on the current three-display setup (2026-10-25 to 2026-10-26). An opt-in "Automatically recover after iPad Sidecar reconnects" setting can start the full recovery when the bound target comes back online; this event-triggered path passed its first device round on 2026-10-26 without retriggering itself. Remote input stays disabled until you visually check the moving markers on each screen and click “画面正确，恢复输入” once. For AirDisplay-only restoration, check just the Mac and Air. The panel asks you to check again when the Air reconnects or the stream changes. It also tells you when a stale confirmation is rejected. The single-click flow still needs device testing. The AirDisplay-only rebuild experiment failed in a mismatch case. The system issue is not eliminated; other reconnection, cancellation and sleep/wake cases still need device testing. See the [recovery experiment plan, in Chinese](./docs/sidecar-stream-mismatch-plan.md).
+- **Sidecar can show the wrong display**: after virtual-display or Sidecar reconnection, macOS may report independent desktops while streaming content from another screen. Manual and software-controlled Sidecar reconnection each passed three fault-recovery rounds in the same Sender process on the current three-display setup (2026-10-25 to 2026-10-26). An opt-in "Automatically recover after iPad Sidecar reconnects" setting can start the full recovery when the bound target comes back online; this event-triggered path passed its first device round on 2026-10-26 without retriggering itself. Remote input stays disabled until you visually check the moving markers on each screen and click “画面正确，恢复输入” once. For Lend Screen-only restoration, check just the Mac and Air. The panel asks you to check again when the Air reconnects or the stream changes. It also tells you when a stale confirmation is rejected. The single-click flow still needs device testing. The Lend Screen-only rebuild experiment failed in a mismatch case. The system issue is not eliminated; other reconnection, cancellation and sleep/wake cases still need device testing. See the [recovery experiment plan, in Chinese](./docs/sidecar-stream-mismatch-plan.md).
 
 ### Troubleshooting
 
@@ -174,6 +174,8 @@ Development records, in Chinese: [M0 environment](./docs/M0-environment.md) · [
 
 This project is open source under the [MIT License](./LICENSE). Use, modification, distribution, and commercial use are permitted with the copyright and permission notices retained.
 
-The private virtual-display API declarations were informed by [DeskPad](https://github.com/Stengo/DeskPad). Its copyright and license notice are preserved in [third-party notices](./THIRD_PARTY_NOTICES.md).
+The private virtual-display API declarations were informed by [DeskPad](https://github.com/Stengo/DeskPad) and trace back to [KhaosT/CGVirtualDisplay](https://github.com/KhaosT/CGVirtualDisplay). Sidecar disconnection and reconnection were informed by [SidecarLauncher](https://github.com/Ocasio-J/SidecarLauncher). Their copyright and license notices are preserved in [third-party notices](./THIRD_PARTY_NOTICES.md).
 
-If AirDisplay helps you put another Mac's screen to use, [give it a Star](https://github.com/Shaojie66/AirDisplay). For problems or suggestions, open an [Issue](https://github.com/Shaojie66/AirDisplay/issues) with the hardware, OS version, observed behavior, and sanitized statistics.
+Lend Screen is an independent open-source project. It is not affiliated with, authorized by, or endorsed by Apple. Mac, MacBook, iPad, AirPlay, and Sidecar are trademarks of Apple Inc.
+
+If Lend Screen helps you put another Mac's screen to use, [give it a Star](https://github.com/Shaojie66/LendScreen). For problems or suggestions, open an [Issue](https://github.com/Shaojie66/LendScreen/issues) with the hardware, OS version, observed behavior, and sanitized statistics.

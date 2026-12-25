@@ -28,6 +28,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## KhaosT/CGVirtualDisplay
+
+The DeskPad header that our declarations reference carries the file header of [KhaosT/CGVirtualDisplay](https://github.com/KhaosT/CGVirtualDisplay) (`VirtualDisplayExp/CGVirtualDisplayPrivate.h`, created by Khaos Tian), which is where those declarations originate. That project is licensed under the [Apache License 2.0](https://github.com/KhaosT/CGVirtualDisplay/blob/main/LICENSE).
+
 ## SidecarLauncher
 
 The private SidecarCore entry points in `Sender/Sources/SidecarController.swift` reference [SidecarLauncher](https://github.com/Ocasio-J/SidecarLauncher). The adapter adds runtime signature checks and binds a single connected target. Its original copyright and MIT license notice are reproduced from [LICENSE](https://github.com/Ocasio-J/SidecarLauncher/blob/main/LICENSE).

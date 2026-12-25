@@ -1,4 +1,4 @@
-# AirDisplay 工作约定
+# Lend Screen 工作约定
 
 ## 项目上下文
 

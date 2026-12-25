@@ -1,6 +1,6 @@
 # M2 本机回环（2026-10-24）
 
-管线：ScreenCaptureKit 抓 AirDisplay 虚拟屏（2880×1864，NV12）→ VideoToolbox 硬件编码 → 打包成线上帧格式 → 解包 → VideoToolbox 硬件解码 → `AVSampleBufferDisplayLayer` 预览窗口（主屏上 1:1 像素）。
+管线：ScreenCaptureKit 抓 Lend Screen 虚拟屏（2880×1864，NV12）→ VideoToolbox 硬件编码 → 打包成线上帧格式 → 解包 → VideoToolbox 硬件解码 → `AVSampleBufferDisplayLayer` 预览窗口（主屏上 1:1 像素）。
 
 打包/解包用的是 M3 走网络时同一套代码（`Shared/Protocol.swift`），只是没经过网络。
 
@@ -19,7 +19,7 @@
 
 ## 画质
 
-同一帧保存编码前、解码后的 PNG 来对比（`-snapshot <tag>` 启动参数，存到本机 `~/Library/Logs/AirDisplay/snapshots/`）：
+同一帧保存编码前、解码后的 PNG 来对比（`-snapshot <tag>` 启动参数，存到本机 `~/Library/Logs/LendScreen/snapshots/`）：
 
 | 配置 | 文字区域 PSNR | 11pt 小字区域 PSNR |
 |---|---|---|
@@ -36,4 +36,4 @@
 
 ## 调试用启动参数
 
-`AirDisplaySender.app --args --loopback [-codec h264] [-lowLatency YES] [-bitrate 200] [-snapshot tag]`
+`LendScreenSender.app --args --loopback [-codec h264] [-lowLatency YES] [-bitrate 200] [-snapshot tag]`

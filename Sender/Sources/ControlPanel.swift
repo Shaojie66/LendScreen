@@ -49,11 +49,11 @@ final class ControlPanel: NSObject {
     private let recoveryTitle = NSTextField(wrappingLabelWithString: "")
     private let recoveryDetail = NSTextField(wrappingLabelWithString: "")
     private let recoveryProgress = NSProgressIndicator()
-    private let environment = FirstClickButton(checkboxWithTitle: "我确认：除 AirDisplay 外，只有内建屏和一台 iPad 随航", target: nil, action: nil)
+    private let environment = FirstClickButton(checkboxWithTitle: "我确认：除 Lend Screen 外，只有内建屏和一台 iPad 随航", target: nil, action: nil)
     private let methodPicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let beginButton = FirstClickButton(title: "开始恢复", target: nil, action: nil)
     private let cancelButton = FirstClickButton(title: "取消并保持暂停", target: nil, action: nil)
-    private let resumeButton = FirstClickButton(title: "仅恢复 AirDisplay", target: nil, action: nil)
+    private let resumeButton = FirstClickButton(title: "仅恢复 Lend Screen", target: nil, action: nil)
     private let markerButton = FirstClickButton(title: "显示核对标记", target: nil, action: nil)
     private let confirmButton = FirstClickButton(title: "画面正确，恢复输入", target: nil, action: nil)
     private let failureButton = FirstClickButton(title: "画面仍重复", target: nil, action: nil)
@@ -88,7 +88,7 @@ final class ControlPanel: NSObject {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 440),
                         styleMask: [.titled, .closable, .utilityWindow, .resizable], backing: .buffered, defer: false)
         super.init()
-        panel.title = "AirDisplay"
+        panel.title = "Lend Screen"
         panel.isReleasedWhenClosed = false
         panel.minSize = NSSize(width: 480, height: 280)
         panel.backgroundColor = .windowBackgroundColor

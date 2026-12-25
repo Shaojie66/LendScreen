@@ -1,7 +1,7 @@
 import AppKit
 import Network
 
-/// M3：监听 TCP（Bonjour 广播 _airdisplay._tcp），接收端连上后开始抓屏 + 编码 + 发送。
+/// M3：监听 TCP（Bonjour 广播 _lendscreen._tcp），接收端连上后开始抓屏 + 编码 + 发送。
 /// 同一时间只服务一个接收端；新连接会顶掉旧的。
 // 网络可变状态仅在 queue 上访问；UI 配置在 MainActor 上，编码描述由锁保护。
 // 输入回调仅在 start 前配置；对外快照通过 queue.sync 读取。
@@ -27,8 +27,8 @@ final class StreamServer: @unchecked Sendable {
         set { descriptionLock.withLock { codecText = newValue } }
     }
 
-    private let queue = DispatchQueue(label: "airdisplay.server", qos: .userInteractive)
-    private let packingQueue = DispatchQueue(label: "airdisplay.nv12", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "lendscreen.server", qos: .userInteractive)
+    private let packingQueue = DispatchQueue(label: "lendscreen.nv12", qos: .userInteractive)
     private var listener: NWListener?
     private var connection: NWConnection?
     private var reader: MessageReader?
@@ -94,7 +94,7 @@ final class StreamServer: @unchecked Sendable {
         guard listener == nil else { return }
         do {
             let l = try NWListener(using: AirNet.tcpParameters())
-            l.service = NWListener.Service(name: "AirDisplay", type: AirNet.serviceType)
+            l.service = NWListener.Service(name: "Lend Screen", type: AirNet.serviceType)
             l.stateUpdateHandler = { [weak self, weak l] s in
                 guard let self, let l, self.listener === l else { return }
                 Log.info("监听状态：\(s)")

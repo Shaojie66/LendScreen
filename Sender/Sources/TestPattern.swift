@@ -25,7 +25,7 @@ enum TestPattern {
                 styleMask: [.titled, .closable, .resizable],
                 backing: .buffered, defer: false, screen: screen
             )
-            win.title = "AirDisplay 测试窗口 — \(screen.localizedName)"
+            win.title = "Lend Screen 测试窗口 — \(screen.localizedName)"
             win.isReleasedWhenClosed = false
             win.contentView = makeContent(for: screen, size: size, index: index)
             win.setFrameOrigin(origin)

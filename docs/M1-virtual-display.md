@@ -2,12 +2,12 @@
 
 ## 结果：通过（自动检查部分）
 
-Sender 用 `CGVirtualDisplay` 创建名为 "AirDisplay" 的虚拟屏，`system_profiler SPDisplaysDataType` 显示：
+Sender 用 `CGVirtualDisplay` 创建名为 "Lend Screen" 的虚拟屏，`system_profiler SPDisplaysDataType` 显示：
 
 | 显示器 | 分辨率（像素） | 看起来像 | 刷新率 |
 |---|---|---|---|
 | Pro 内建屏（主屏） | 3456×2234 | — | — |
-| **AirDisplay** | 2880×1864 | 1440×932 | 60 Hz |
+| **Lend Screen** | 2880×1864 | 1440×932 | 60 Hz |
 | Sidecar（iPad） | 2388×1668 | 1194×834 | 60 Hz |
 
 - **虚拟屏与随航共存**：三块屏同时在线，持续 20 秒随航没有断开。
@@ -28,14 +28,14 @@ Sender 用 `CGVirtualDisplay` 创建名为 "AirDisplay" 的虚拟屏，`system_p
 |---|---|---|---|
 | 内建屏（主屏） | (0, 0) 1728×1117 | 在屏内 ✅ | ✅ |
 | Sidecar | (1728, 95) 1194×834 | 在屏内 ✅ | ✅ |
-| AirDisplay | (-1440, 0) 1440×932，位于主屏左侧 | 在屏内 ✅ | ✅ |
+| Lend Screen | (-1440, 0) 1440×932，位于主屏左侧 | 在屏内 ✅ | ✅ |
 
 ## 修过的问题
 
 - 第一次实现在主线程上阻塞等待显示模式登记，但虚拟屏的回调也在主线程，导致模式列表一直为空、报"开启失败"。改为异步重试；找不到时保持系统默认（系统默认本来就是 1440×932 @2x）。
-- 日志同时写到 `~/Library/Logs/AirDisplay/sender.log`，方便远程排查。
+- 日志同时写到 `~/Library/Logs/LendScreen/sender.log`，方便远程排查。
 
 ## 待用户手动确认（可选）
 
-- [ ] 用触控板把窗口拖到 AirDisplay（主屏左侧）和 iPad 上
-- [ ] 系统设置 → 显示器 里调整 AirDisplay 的排列位置
+- [ ] 用触控板把窗口拖到 Lend Screen（主屏左侧）和 iPad 上
+- [ ] 系统设置 → 显示器 里调整 Lend Screen 的排列位置

@@ -5,7 +5,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// 保存同一帧"编码前"和"解码后"的 PNG，用来比较文字清晰度。
-/// 存到 ~/Library/Logs/AirDisplay/snapshots/（本机，不进仓库）。
+/// 存到 ~/Library/Logs/LendScreen/snapshots/（本机，不进仓库）。
 final class FrameSnapshot {
     private let lock = NSLock()
     private var pendingTag: String?
@@ -14,7 +14,7 @@ final class FrameSnapshot {
 
     static var directory: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/AirDisplay/snapshots", isDirectory: true)
+            .appendingPathComponent("Library/Logs/LendScreen/snapshots", isDirectory: true)
     }
 
     func request(tag: String) {

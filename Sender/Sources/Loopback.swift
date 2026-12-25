@@ -130,7 +130,7 @@ final class Loopback: NSObject, NSWindowDelegate {
         let win = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                            styleMask: [.titled, .closable, .resizable, .miniaturizable],
                            backing: .buffered, defer: false)
-        win.title = "AirDisplay 本机回环预览（显示的是虚拟屏的画面）"
+        win.title = "Lend Screen 本机回环预览（显示的是虚拟屏的画面）"
         win.isReleasedWhenClosed = false
         win.contentAspectRatio = pointSize
         let view = VideoView(frame: NSRect(origin: .zero, size: size))
@@ -152,7 +152,7 @@ final class Loopback: NSObject, NSWindowDelegate {
 
 /// VideoDecoder 的全部可变状态与配置均约束到同一队列。
 private final class LoopbackDecoder: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "airdisplay.decode", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "lendscreen.decode", qos: .userInteractive)
     private let decoder = VideoDecoder()
 
     func configure(onDecoded: @escaping (VideoDecoder.Output) -> Void, onNeedKeyframe: @escaping () -> Void) {
